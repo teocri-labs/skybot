@@ -33,3 +33,6 @@ nmp-cache/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local Minecraft dev server (downloaded by scripts/setup-server.ps1)
+server/
