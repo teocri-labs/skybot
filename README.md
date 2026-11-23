@@ -1,10 +1,10 @@
 # Skybot
 
-Skybot is a Minecraft Java Edition bot built with [Mineflayer](https://github.com/PrismarineJS/mineflayer) (Node.js). It stays at a Skyblock base and takes care of repetitive chores so you don't have to.
+Skybot is a Minecraft Java Edition bot built with [Mineflayer](https://github.com/PrismarineJS/mineflayer) and TypeScript. It stays at a Skyblock base and takes care of repetitive chores so you don't have to.
 
 ## v1 goal: the cobblestone loop
 
-- [x] Step 1: a dev server, a test island, and a bot that joins and answers chat commands
+- [x] Step 1: a dev server, a Skyblock world, and a bot that joins and answers chat commands
 - [ ] Step 2: mine cobblestone at a generator
 - [ ] Step 3: store the output in a nearby chest, and report in chat when it's full
 - [ ] Step 4: swap in a spare pickaxe before the current one breaks
@@ -13,50 +13,73 @@ More chores come after the cobble loop works reliably.
 
 ## Requirements
 
-- Windows with PowerShell (the server setup script is for Windows)
-- [Node.js](https://nodejs.org) 22 or newer
+- Linux (tested for openSUSE Tumbleweed) with `curl` and `python3`
+- [Node.js](https://nodejs.org) 22 or newer (`sudo zypper install nodejs`)
 - Java, the version Minecraft 26.1 needs (the setup script checks it and tells you)
-- Minecraft Java Edition 26.1 to join the dev server yourself
+- Minecraft Java Edition 26.1 to join the dev server yourself (add a 26.1 installation in the launcher)
 
 Mineflayer supports Minecraft up to **26.1**, so the dev server runs 26.1 even if you normally play a newer release.
 
 ## Getting started
 
-1. **Install the bot's dependencies** (from the repo folder):
+### 1. Install the bot
 
-   ```
-   npm install
-   ```
+```
+npm install
+cp .env.example .env
+```
 
-2. **Set up the dev server.** This downloads the official 26.1 server, asks you to accept the Minecraft EULA, and creates an empty void world in offline mode:
+Open `.env` and set `OWNER` to your in-game name. The bot only takes commands from that player.
 
-   ```
-   powershell -ExecutionPolicy Bypass -File scripts\setup-server.ps1
-   ```
+### 2. Set up the server
 
-   The server only listens on your own computer (`server-ip=127.0.0.1`), because offline mode lets anyone join under any name.
+Pick one:
 
-3. **Start the server** with `server\start.cmd` and wait for `Done`.
+**With a Skyblock map** (for example the original Skyblock map from skyblock.net). Download the map's `.zip`, then:
 
-4. **Configure the bot.** Copy `.env.example` to `.env` and set `OWNER` to your in-game name.
+```
+scripts/setup-server.sh --world ~/Downloads/<the map>.zip
+```
 
-5. **Start the bot** in a second terminal:
+**With an empty void world**, where the bot builds a small test island for you (step 5):
 
-   ```
-   npm start
-   ```
+```
+scripts/setup-server.sh
+```
 
-6. **Give the bot op** in the server console (needed for `build-island`):
+The script downloads the official 26.1 server from Mojang, checks your Java, asks you to accept the Minecraft EULA, and writes the settings: offline mode (so the bot needs no Minecraft account), peaceful, and a void generator, so new chunks stay empty. The server only listens on your own computer (`127.0.0.1`), because offline mode lets anyone join under any name.
 
-   ```
-   op Skybot
-   ```
+Older maps are upgraded when the server first loads them. Keep the original `.zip` as a backup.
 
-7. **Join** `localhost` with Minecraft 26.1 and type `build-island` in chat. The bot builds the test island, teleports both of you onto it, and is ready.
+### 3. Start the server
+
+```
+server/start.sh
+```
+
+Wait for the line that says `Done`. Leave this terminal open: it's the server console.
+
+### 4. Start the bot
+
+In a second terminal, from the repo folder:
+
+```
+npm start
+```
+
+The bot joins at the world spawn and says hi in chat. To stop it, press Ctrl+C.
+
+### 5. Join and try it
+
+Join `localhost` with Minecraft 26.1 (Multiplayer, then Direct Connection). Then in chat:
+
+- `status` to check the bot is listening.
+- `come` to have it walk over to you.
+- **Void world only:** first run `op Skybot` in the server console, then type `build-island` in chat. The bot builds the test island and teleports both of you onto it.
+
+**On a Skyblock map,** build the cobblestone generator yourself, the usual way: lava and water with a one-block gap between them where the cobble forms. The bot learns to mine it in step 2.
 
 ## Chat commands
-
-The bot only listens to the player named in `OWNER`.
 
 | Command | What it does |
 | --- | --- |
@@ -64,8 +87,13 @@ The bot only listens to the player named in `OWNER`.
 | `status` | Health, food, position, held item and durability, cobblestone count, free slots |
 | `come` | Walks to you. It never digs, places blocks or jumps gaps, so it won't walk off the island |
 | `stop` | Stops walking |
-| `build-island [x y z]` | Builds the test island at the given spot (default `0 64 0`). Needs op |
+| `build-island [x y z] [force]` | Builds the test island (default spot `0 64 0`). Needs op. It refuses if there are blocks in the way, unless you add `force` |
 
 ## The test island
 
 A 9x9 grass island with a cobblestone generator, an oak tree, a storage chest, and a tools chest holding two spare stone pickaxes. The generator is a channel cut into the ground: lava on one end, water on the other, and a hole in between that catches the water. Lava runs into the gap next to the water and turns into cobblestone, which forms again each time it's mined.
+
+## Development
+
+- `npm start` runs the bot straight from the TypeScript source (with `tsx`, no build step).
+- `npm run typecheck` checks the types.
