@@ -18,6 +18,9 @@ export type FailureReason =
   | 'busy'
   | 'invalid_args'
   | 'unexpected_error'
+  | 'chest_full'
+  | 'chest_unavailable'
+  | 'no_spare_pickaxe'
 
 export type Result<T = void> =
   | { ok: true, value: T }
@@ -52,7 +55,10 @@ const MESSAGES: Record<FailureReason, string> = {
   low_health: 'my health is low',
   busy: 'I\'m busy. Say "stop" first',
   invalid_args: 'I didn\'t understand that',
-  unexpected_error: 'something went wrong'
+  unexpected_error: 'something went wrong',
+  chest_full: 'the chest is full. Empty it or give me another one',
+  chest_unavailable: 'I couldn\'t open the chest',
+  no_spare_pickaxe: 'my pickaxe is about to break and there\'s no spare in the chest. Put a pickaxe in the chest and say "mine" again'
 }
 
 export function describeFailure (failure: Failure): string {

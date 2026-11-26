@@ -1,6 +1,6 @@
 // A fake BotAdapter with a tiny world, so tasks can be tested without a server.
 
-import type { BotAdapter } from '../src/adapter/botAdapter.ts'
+import type { BotAdapter, ChestSession } from '../src/adapter/botAdapter.ts'
 import { posKey, type BlockInfo, type InventoryItem, type Pos } from '../src/adapter/types.ts'
 import type { Config } from '../src/config.ts'
 import type { BotContext } from '../src/context.ts'
@@ -21,7 +21,63 @@ export class FakeBot implements BotAdapter {
   players = new Map<string, Pos>()
   // Called after each dig, so a test can simulate a generator.
   afterDig: (pos: Pos) => void = () => {}
+  // Chests by position. Each has a number of slots and its items.
+  chests = new Map<string, { size: number, items: InventoryItem[] }>()
   private readonly listeners = new Map<string, Set<() => void>>()
+
+  addChest (p: Pos, items: InventoryItem[] = [], size = 27): void {
+    this.setBlock(p, 'chest')
+    this.chests.set(posKey(p), { size, items })
+  }
+
+  async openChest (p: Pos): Promise<ChestSession> {
+    const chest = this.chests.get(posKey(p))
+    if (!chest) throw new Error('not a chest')
+    const bot = this
+    const freeChestSlot = () => {
+      for (let s = 0; s < chest.size; s++) if (!chest.items.some((i) => i.slot === s)) return s
+      return null
+    }
+    const freeInvSlot = () => {
+      for (let s = 9; s < 45; s++) if (!bot.inventory.some((i) => i.slot === s)) return s
+      return null
+    }
+    return {
+      items: () => chest.items,
+      emptySlots: () => chest.size - chest.items.length,
+      async depositAll (name) {
+        let moved = 0
+        for (const item of bot.inventory.filter((i) => i.name === name)) {
+          const slot = freeChestSlot()
+          if (slot === null) break
+          bot.inventory = bot.inventory.filter((i) => i !== item)
+          chest.items.push({ ...item, slot })
+          bot.free++
+          moved += item.count
+        }
+        return moved
+      },
+      async depositSlot (invSlot) {
+        const item = bot.inventory.find((i) => i.slot === invSlot)
+        const slot = freeChestSlot()
+        if (!item || slot === null) return false
+        bot.inventory = bot.inventory.filter((i) => i !== item)
+        chest.items.push({ ...item, slot })
+        bot.free++
+        return true
+      },
+      async withdrawSlot (chestSlot) {
+        const item = chest.items.find((i) => i.slot === chestSlot)
+        const slot = freeInvSlot()
+        if (!item || slot === null || bot.free === 0) return false
+        chest.items = chest.items.filter((i) => i !== item)
+        bot.inventory.push({ ...item, slot })
+        bot.free--
+        return true
+      },
+      close () {}
+    }
+  }
 
   setBlock (p: Pos, name: string): void {
     this.blocks.set(posKey(p), name)
@@ -43,7 +99,7 @@ export class FakeBot implements BotAdapter {
     return { name: this.blocks.get(posKey(p)) ?? 'air', pos: p }
   }
 
-  findBlocks (names: ReadonlySet<string>): Pos[] {
+  findBlocks (names: ReadonlySet<string>, _maxDistance?: number, _count?: number): Pos[] {
     return [...this.blocks.entries()]
       .filter(([, name]) => names.has(name))
       .map(([key]) => { const [x, y, z] = key.split(',').map(Number); return { x, y, z } })
@@ -81,6 +137,10 @@ export class FakeBot implements BotAdapter {
 
 export function pickaxe (durabilityLeft: number, slot = 36): InventoryItem {
   return { name: 'stone_pickaxe', count: 1, stackSize: 1, slot, durabilityLeft, maxDurability: 131 }
+}
+
+export function cobble (count: number, slot: number): InventoryItem {
+  return { name: 'cobblestone', count, stackSize: 64, slot, durabilityLeft: null, maxDurability: null }
 }
 
 export function makeContext (bot: FakeBot, layout: BaseLayout = { ...EMPTY_LAYOUT }): { ctx: BotContext, events: LoggedEvent[] } {
