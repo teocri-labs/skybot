@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mineCobble } from '../src/tasks/mineCobble.ts'
 import { TaskRunner } from '../src/tasks/runner.ts'
-import { addGenerator, FakeBot, makeContext, pickaxe } from './fakeBot.ts'
+import { addGenerator, cobble, FakeBot, makeContext, pickaxe } from './fakeBot.ts'
 
 const SPOT = { x: 1, y: 63, z: 0 }
 
@@ -92,3 +92,86 @@ test('refuses a second task while one is running', async () => {
   assert.equal(!second.ok && second.reason, 'busy')
   await runner.stop()
 })
+
+// With a chest in reach
+
+const CHEST = { x: 0, y: 64, z: 1 }
+
+function fullInventory (bot: FakeBot) {
+  // 35 full stacks of cobble plus the pickaxe in slot 36.
+  for (let s = 0; s < 35; s++) bot.inventory.push(cobble(64, s < 27 ? 9 + s : 37 + s - 27))
+  bot.free = 0
+}
+
+test('stores cobble in the chest when the inventory is full, then keeps mining', async () => {
+  const { bot, events, runner } = setup()
+  fullInventory(bot)
+  bot.addChest(CHEST, [], 54)
+  runner.start(mineCobble, {})
+  await waitFor(() => events.some((e) => e.type === 'block_mined'))
+  await runner.stop()
+
+  const stored = events.find((e) => e.type === 'items_stored')
+  assert.equal(stored?.type === 'items_stored' && stored.data.count, 35 * 64)
+  assert.equal(bot.inventory.filter((i) => i.name === 'stone_pickaxe').length, 1, 'keeps the pickaxe')
+  assert.match(bot.said.at(-1)!, /items stored\)\.$/)
+})
+
+test('stops and reports when the chest is full', async () => {
+  const { bot, events, runner } = setup()
+  fullInventory(bot)
+  bot.addChest(CHEST, [], 3)
+  const started = runner.start(mineCobble, {})
+  assert.ok(started.ok)
+  await started.value
+  assert.equal(halted(events).reason, 'chest_full')
+  assert.match(bot.said.at(-1)!, /the chest is full/)
+})
+
+test('swaps a worn pickaxe for a fresh one from the chest', async () => {
+  const { bot, events, runner } = setup(11)
+  bot.addChest(CHEST, [pickaxe(120, 0)])
+  runner.start(mineCobble, {})
+  await waitFor(() => events.some((e) => e.type === 'pickaxe_swapped'))
+  await waitFor(() => events.filter((e) => e.type === 'block_mined').length >= 3)
+  await runner.stop()
+
+  const chest = bot.chests.get('0,64,1')!
+  assert.deepEqual(chest.items.map((i) => i.durabilityLeft), [10], 'the worn pickaxe went back with 10 uses left')
+  assert.ok(bot.heldItem()!.durabilityLeft! < 120 && bot.heldItem()!.durabilityLeft! > 100)
+  assert.ok(bot.said.includes('Swapped in a fresh pickaxe from the chest.'))
+})
+
+test('stops when the chest has no spare pickaxe', async () => {
+  const { bot, events, runner } = setup(11)
+  bot.addChest(CHEST, [pickaxe(5, 0)])
+  const started = runner.start(mineCobble, {})
+  assert.ok(started.ok)
+  await started.value
+  assert.equal(halted(events).reason, 'no_spare_pickaxe')
+  assert.equal(events.filter((e) => e.type === 'block_mined').length, 1)
+})
+
+test('uses the chests from base.json', async () => {
+  const bot = new FakeBot()
+  bot.inventory = [pickaxe(11)]
+  addGenerator(bot, SPOT)
+  const tools = { x: -1, y: 64, z: 1 }
+  bot.addChest(CHEST)
+  bot.addChest(tools, [pickaxe(100, 0)])
+  const { ctx, events } = makeContext(bot, { version: 1, chests: { storage: CHEST, tools } })
+  const runner = new TaskRunner(ctx)
+  runner.start(mineCobble, {})
+  await waitFor(() => events.some((e) => e.type === 'pickaxe_swapped'))
+  await runner.stop()
+  const swapped = events.find((e) => e.type === 'pickaxe_swapped')
+  assert.deepEqual(swapped?.type === 'pickaxe_swapped' && swapped.data.chest, tools)
+})
+
+async function waitFor (condition: () => boolean, timeoutMs = 2000) {
+  const start = Date.now()
+  while (!condition()) {
+    if (Date.now() - start > timeoutMs) throw new Error('timed out waiting')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}

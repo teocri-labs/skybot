@@ -6,8 +6,8 @@ Skybot is a Minecraft Java Edition bot built with [Mineflayer](https://github.co
 
 - [x] Step 1: a dev server, a Skyblock world, and a bot that joins and answers chat commands
 - [x] Step 2: mine cobblestone at a generator
-- [ ] Step 3: store the output in a nearby chest, and report in chat when it's full
-- [ ] Step 4: swap in a spare pickaxe before the current one breaks
+- [x] Step 3: store the output in a nearby chest, and report in chat when it's full
+- [x] Step 4: swap in a spare pickaxe before the current one breaks (from a chest in reach; walking to chests comes later)
 
 More chores come after the cobble loop works reliably.
 
@@ -83,14 +83,21 @@ Join `localhost` with Minecraft 26.1 (Multiplayer, then Direct Connection). Then
 
 Give the bot a pickaxe, stand it next to your generator (within reach of the cobblestone block), and type `mine`. It looks for a cobblestone block with lava right beside it, remembers that spot, and mines it every time a new block forms. `status` shows how many blocks it has mined.
 
+**With a chest in reach** (a chest or barrel the bot can open without walking), the bot also:
+
+- stores everything except its tools in the chest whenever its inventory fills up, then keeps mining
+- swaps a pickaxe that's down to its last 10 uses for the best pickaxe in the chest, and puts the worn one back so you can repair or reuse it
+
+If you used `build-island`, it uses the storage and tools chests from `base.json` instead.
+
 It stops by itself and tells you why when:
 
-- its inventory is full
-- it has no pickaxe, or every pickaxe it has is down to its last 10 uses (so it never breaks one)
+- the chest is full (or, without a chest, its inventory is full)
+- its pickaxe is worn and there's no usable spare in the chest (or, without a chest, in its inventory)
 - no cobblestone forms for 30 seconds
-- the generator is out of reach
+- the generator or chest is out of reach
 
-Calling it with `come` also stops the mining. Storing the cobble in chests and swapping pickaxes come in steps 3 and 4.
+Calling it with `come` also stops the mining.
 
 ## Chat commands
 

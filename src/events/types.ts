@@ -14,6 +14,9 @@ export type BotEvent =
   | { type: 'block_mined', task: string, data: { block: string, total: number } }
   | { type: 'tool_equipped', task: string, data: { item: string, durabilityLeft: number | null } }
   | { type: 'layout_saved', task: string, data: { path: string } }
+  | { type: 'chest_found', task: string, data: { pos: Pos, role: 'storage' | 'tools', source: 'layout' | 'search' } }
+  | { type: 'items_stored', task: string, data: { count: number, chest: Pos } }
+  | { type: 'pickaxe_swapped', task: string, data: { durabilityLeft: number | null, chest: Pos } }
 
 export type EventType = BotEvent['type']
 

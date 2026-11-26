@@ -1,10 +1,10 @@
 // The only file that talks to Mineflayer.
 
-import mineflayer, { type Bot } from 'mineflayer'
+import mineflayer, { type Bot, type Chest } from 'mineflayer'
 import pathfinderPkg from 'mineflayer-pathfinder'
 import type { Item } from 'prismarine-item'
 import { Vec3 } from 'vec3'
-import type { BotAdapter } from './botAdapter.ts'
+import type { BotAdapter, ChestSession } from './botAdapter.ts'
 import type { BlockInfo, InventoryItem, Pos } from './types.ts'
 
 const { pathfinder, Movements, goals } = pathfinderPkg
@@ -151,6 +151,13 @@ class MineflayerAdapter implements BotAdapter {
     })
   }
 
+  async openChest (p: Pos): Promise<ChestSession> {
+    const block = this.bot.blockAt(vec(p))
+    if (!block) throw new Error('That block is not loaded')
+    const chest = await this.bot.openContainer(block) as Chest
+    return new MineflayerChest(this.bot, chest)
+  }
+
   playerPosition (username: string): Pos | null {
     const entity = this.bot.players[username]?.entity
     return entity ? pos(entity.position) : null
@@ -168,4 +175,69 @@ class MineflayerAdapter implements BotAdapter {
 
   stopMoving (): void { this.bot.pathfinder.stop() }
   clearControls (): void { this.bot.clearControlStates() }
+}
+
+// Mineflayer numbers a chest window's slots as: chest slots first, then the
+// bot's main inventory (inventory slot 9 = window.inventoryStart), then the hotbar.
+class MineflayerChest implements ChestSession {
+  private readonly bot: Bot
+  private readonly window: Chest
+
+  constructor (bot: Bot, window: Chest) {
+    this.bot = bot
+    this.window = window
+  }
+
+  items (): InventoryItem[] {
+    return this.window.containerItems().map(toItem)
+  }
+
+  emptySlots (): number {
+    let empty = 0
+    for (let slot = 0; slot < this.window.inventoryStart; slot++) {
+      if (!this.window.slots[slot]) empty++
+    }
+    return empty
+  }
+
+  async depositAll (name: string): Promise<number> {
+    const type = this.bot.registry.itemsByName[name]?.id
+    if (type === undefined) return 0
+    const before = this.countInInventory(type)
+    if (before === 0) return 0
+    try {
+      await this.window.deposit(type, null, before)
+    } catch {
+      // The chest filled up part way. Report what actually moved.
+    }
+    return before - this.countInInventory(type)
+  }
+
+  async depositSlot (inventorySlot: number): Promise<boolean> {
+    const dest = this.window.firstEmptyContainerSlot()
+    if (dest === null) return false
+    await this.bot.moveSlotItem(this.toWindowSlot(inventorySlot), dest)
+    return true
+  }
+
+  async withdrawSlot (chestSlot: number): Promise<boolean> {
+    const dest = this.window.firstEmptyInventorySlot()
+    if (dest === null) return false
+    await this.bot.moveSlotItem(chestSlot, dest)
+    return true
+  }
+
+  close (): void {
+    this.bot.closeWindow(this.window)
+  }
+
+  private toWindowSlot (inventorySlot: number): number {
+    return this.window.inventoryStart + (inventorySlot - 9)
+  }
+
+  private countInInventory (type: number): number {
+    return this.window.itemsRange(this.window.inventoryStart, this.window.inventoryEnd)
+      .filter((item) => item.type === type)
+      .reduce((sum, item) => sum + item.count, 0)
+  }
 }
