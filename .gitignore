@@ -36,3 +36,6 @@ Thumbs.db
 
 # Local Minecraft dev server (downloaded by scripts/setup-server.ps1)
 server/
+
+# Per-world island layout, written by build-island
+base.json
