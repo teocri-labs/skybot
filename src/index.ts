@@ -1,51 +1,55 @@
-import mineflayer from 'mineflayer'
-import pathfinderPkg from 'mineflayer-pathfinder'
+// Wires everything together: config, connection, layout, events, runner, commands.
+
+import { connect } from './adapter/mineflayerAdapter.ts'
+import { commands, dispatch } from './commands/registry.ts'
+import type { CommandContext } from './commands/types.ts'
 import { loadConfig } from './config.ts'
-import { handleCommand } from './commands.ts'
-import { Miner } from './mining.ts'
+import type { BotContext } from './context.ts'
+import { EventLogger } from './events/logger.ts'
+import { loadLayout } from './layout/store.ts'
+import { TaskRunner } from './tasks/index.ts'
 
-const { pathfinder, Movements } = pathfinderPkg
-const config = loadConfig()
+async function main (): Promise<void> {
+  const config = loadConfig()
+  // Load the layout before connecting, so a broken base.json fails right away.
+  const layout = loadLayout(config.layoutFile)
+  const log = new EventLogger(config.eventLogFile)
 
-const bot = mineflayer.createBot({
-  host: config.host,
-  port: config.port,
-  version: config.version,
-  username: config.username,
-  auth: 'offline'
-})
+  const bot = await connect({
+    host: config.host,
+    port: config.port,
+    version: config.version,
+    username: config.username,
+    onDisconnect: (reason) => {
+      log.emit({ type: 'disconnected', data: { reason } })
+      console.log(`Disconnected (${reason}).`)
+      process.exit(0)
+    }
+  })
 
-bot.loadPlugin(pathfinder)
-const miner = new Miner(bot)
+  const ctx: BotContext = { bot, layout, log, config }
+  const runner = new TaskRunner(ctx)
+  const cc: CommandContext = {
+    ctx,
+    runner,
+    commandNames: commands.map((c) => c.name),
+    reply: (message) => bot.chat(message)
+  }
 
-bot.once('spawn', () => {
-  // Skyblock rules for walking: never dig, never place blocks, never jump gaps.
-  // One wrong step on an island means falling into the void.
-  const movements = new Movements(bot)
-  movements.canDig = false
-  movements.allow1by1towers = false
-  movements.allowParkour = false
-  movements.allowSprinting = false
-  movements.scafoldingBlocks = []
-  movements.maxDropDown = 2
-  bot.pathfinder.setMovements(movements)
-
+  log.emit({ type: 'connected', data: { username: bot.username, version: bot.version } })
   console.log(`${bot.username} joined ${config.host}:${config.port} (${bot.version}).`)
   bot.chat(`Hi ${config.owner}! Type "help" to see what I can do.`)
-})
 
-bot.on('chat', (username, message) => {
-  if (username === bot.username) return
-  if (username !== config.owner) return
-  handleCommand(bot, config, miner, message.trim()).catch((err: Error) => {
-    console.error(err)
-    bot.chat(`Something went wrong: ${err.message}`)
+  bot.onChat((username, message) => {
+    if (username !== config.owner) return
+    dispatch(cc, message).catch((err: Error) => {
+      console.error(err)
+      bot.chat(`Something went wrong: ${err.message}`)
+    })
   })
-})
+}
 
-bot.on('kicked', (reason) => console.log('Kicked from the server:', JSON.stringify(reason)))
-bot.on('error', (err) => console.error('Bot error:', err.message))
-bot.on('end', (reason) => {
-  console.log(`Disconnected (${reason}).`)
-  process.exit(0)
+main().catch((err: Error) => {
+  console.error(err.message)
+  process.exit(1)
 })

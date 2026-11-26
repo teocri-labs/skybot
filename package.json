@@ -6,7 +6,10 @@
   "private": true,
   "scripts": {
     "start": "tsx src/index.ts",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "lint:deps": "depcruise src",
+    "test": "tsx --test test/*.test.ts",
+    "check": "npm run typecheck && npm run lint:deps && npm test"
   },
   "engines": {
     "node": ">=22"
@@ -18,12 +21,14 @@
     "mineflayer-pathfinder": "^2.4.5",
     "prismarine-block": "^1.23.0",
     "prismarine-item": "^1.18.0",
-    "vec3": "^0.1.10"
+    "vec3": "^0.1.10",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "dependency-cruiser": "^18.9.0",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^6.0.3"
   },
   "type": "module"
 }
