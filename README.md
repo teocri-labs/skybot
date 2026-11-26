@@ -109,5 +109,20 @@ A 9x9 grass island with a cobblestone generator, an oak tree, a storage chest, a
 
 ## Development
 
+Read [ARCHITECTURE.md](ARCHITECTURE.md) before adding a command, task or action. In short:
+
+```
+src/commands/  one file per chat command; starts and stops tasks
+src/tasks/     long-running behaviours (mineCobble, goToOwner, buildIsland) and the task runner
+src/actions/   small steps that return results instead of throwing, plus the shared halt path
+src/adapter/   the only code that imports Mineflayer
+src/layout/    base.json schema and loading
+src/events/    event types and the JSON-lines event log (logs/events.jsonl)
+```
+
 - `npm start` runs the bot straight from the TypeScript source (with `tsx`, no build step).
-- `npm run typecheck` checks the types.
+- `npm test` runs the tests against a fake bot, without a server.
+- `npm run lint:deps` checks the layer rules.
+- `npm run check` runs the type check, the layer rules and the tests.
+
+`build-island` writes the island's layout to `base.json`, and `mine` uses the generator from there when it's in reach.
