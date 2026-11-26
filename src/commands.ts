@@ -3,15 +3,17 @@ import type { Item } from 'prismarine-item'
 import pathfinderPkg from 'mineflayer-pathfinder'
 import type { Config } from './config.ts'
 import { buildIsland } from './island.ts'
+import type { Miner } from './mining.ts'
 
 const { goals } = pathfinderPkg
 
 const HELP = [
-  'Commands: help, status, come, stop, build-island.',
+  'Commands: help, status, come, mine, stop, build-island.',
+  'mine: stand me next to a cobblestone generator and I\'ll mine it until you say stop.',
   'build-island makes a test island and needs me to be op. It refuses to build over existing blocks.'
 ]
 
-export async function handleCommand (bot: Bot, config: Config, message: string): Promise<void> {
+export async function handleCommand (bot: Bot, config: Config, miner: Miner, message: string): Promise<void> {
   const [command, ...args] = message.toLowerCase().split(/\s+/)
 
   switch (command) {
@@ -19,14 +21,19 @@ export async function handleCommand (bot: Bot, config: Config, message: string):
       HELP.forEach((line) => bot.chat(line))
       break
     case 'status':
-      status(bot)
+      status(bot, miner)
       break
     case 'come':
+      if (miner.isRunning) miner.stop('you called me over.')
       await come(bot, config.owner)
+      break
+    case 'mine':
+      await miner.start()
       break
     case 'stop':
       bot.pathfinder.stop()
-      bot.chat('Stopped.')
+      if (miner.isRunning) miner.stop()
+      else bot.chat('Stopped.')
       break
     case 'build-island':
       await buildIsland(bot, config.owner, args)
@@ -37,7 +44,7 @@ export async function handleCommand (bot: Bot, config: Config, message: string):
   }
 }
 
-function status (bot: Bot): void {
+function status (bot: Bot, miner: Miner): void {
   const pos = bot.entity.position.floored()
   const cobble = bot.inventory.items()
     .filter((item) => item.name === 'cobblestone')
@@ -46,6 +53,7 @@ function status (bot: Bot): void {
 
   bot.chat(`Health ${Math.round(bot.health)}/20, food ${bot.food}/20, at ${pos.x} ${pos.y} ${pos.z}.`)
   bot.chat(`Holding: ${describeItem(bot.heldItem)}. Cobblestone: ${cobble}. Free slots: ${freeSlots}.`)
+  if (miner.isRunning) bot.chat(`Mining: ${miner.mined} blocks so far.`)
 }
 
 function describeItem (item: Item | null): string {

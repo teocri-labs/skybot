@@ -5,7 +5,7 @@ Skybot is a Minecraft Java Edition bot built with [Mineflayer](https://github.co
 ## v1 goal: the cobblestone loop
 
 - [x] Step 1: a dev server, a Skyblock world, and a bot that joins and answers chat commands
-- [ ] Step 2: mine cobblestone at a generator
+- [x] Step 2: mine cobblestone at a generator
 - [ ] Step 3: store the output in a nearby chest, and report in chat when it's full
 - [ ] Step 4: swap in a spare pickaxe before the current one breaks
 
@@ -77,7 +77,20 @@ Join `localhost` with Minecraft 26.1 (Multiplayer, then Direct Connection). Then
 - `come` to have it walk over to you.
 - **Void world only:** first run `op Skybot` in the server console, then type `build-island` in chat. The bot builds the test island and teleports both of you onto it.
 
-**On a Skyblock map,** build the cobblestone generator yourself, the usual way: lava and water with a one-block gap between them where the cobble forms. The bot learns to mine it in step 2.
+**On a Skyblock map,** build the cobblestone generator yourself, the usual way: lava and water with a one-block gap between them where the cobble forms.
+
+## Mining cobblestone
+
+Give the bot a pickaxe, stand it next to your generator (within reach of the cobblestone block), and type `mine`. It looks for a cobblestone block with lava right beside it, remembers that spot, and mines it every time a new block forms. `status` shows how many blocks it has mined.
+
+It stops by itself and tells you why when:
+
+- its inventory is full
+- it has no pickaxe, or every pickaxe it has is down to its last 10 uses (so it never breaks one)
+- no cobblestone forms for 30 seconds
+- the generator is out of reach
+
+Calling it with `come` also stops the mining. Storing the cobble in chests and swapping pickaxes come in steps 3 and 4.
 
 ## Chat commands
 
@@ -86,7 +99,8 @@ Join `localhost` with Minecraft 26.1 (Multiplayer, then Direct Connection). Then
 | `help` | Lists the commands |
 | `status` | Health, food, position, held item and durability, cobblestone count, free slots |
 | `come` | Walks to you. It never digs, places blocks or jumps gaps, so it won't walk off the island |
-| `stop` | Stops walking |
+| `mine` | Mines the cobblestone generator next to it, over and over (see below) |
+| `stop` | Stops mining or walking |
 | `build-island [x y z] [force]` | Builds the test island (default spot `0 64 0`). Needs op. It refuses if there are blocks in the way, unless you add `force` |
 
 ## The test island

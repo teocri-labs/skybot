@@ -2,6 +2,7 @@ import mineflayer from 'mineflayer'
 import pathfinderPkg from 'mineflayer-pathfinder'
 import { loadConfig } from './config.ts'
 import { handleCommand } from './commands.ts'
+import { Miner } from './mining.ts'
 
 const { pathfinder, Movements } = pathfinderPkg
 const config = loadConfig()
@@ -15,6 +16,7 @@ const bot = mineflayer.createBot({
 })
 
 bot.loadPlugin(pathfinder)
+const miner = new Miner(bot)
 
 bot.once('spawn', () => {
   // Skyblock rules for walking: never dig, never place blocks, never jump gaps.
@@ -35,7 +37,7 @@ bot.once('spawn', () => {
 bot.on('chat', (username, message) => {
   if (username === bot.username) return
   if (username !== config.owner) return
-  handleCommand(bot, config, message.trim()).catch((err: Error) => {
+  handleCommand(bot, config, miner, message.trim()).catch((err: Error) => {
     console.error(err)
     bot.chat(`Something went wrong: ${err.message}`)
   })
