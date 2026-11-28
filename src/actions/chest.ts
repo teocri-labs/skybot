@@ -53,6 +53,17 @@ export function storeItems (ctx: BotContext, pos: Pos): Promise<Result<number>> 
   })
 }
 
+// Takes up to the given number of each item out of the chest, as far as the
+// chest has them.
+export function withdrawItems (ctx: BotContext, pos: Pos, wants: Record<string, number>): Promise<Result<void>> {
+  return withChest(ctx, pos, async (chest) => {
+    for (const [name, count] of Object.entries(wants)) {
+      if (count > 0) await chest.withdraw(name, count)
+    }
+    return ok()
+  })
+}
+
 // Puts pickaxes with minDurability uses or fewer back into the chest, then
 // takes out the chest's best pickaxe. Returns that pickaxe's uses left.
 export function swapPickaxe (ctx: BotContext, pos: Pos, minDurability: number): Promise<Result<number>> {

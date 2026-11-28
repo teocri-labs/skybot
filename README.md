@@ -7,7 +7,7 @@ Skybot is a Minecraft Java Edition bot built with [Mineflayer](https://github.co
 - [x] Step 1: a dev server, a Skyblock world, and a bot that joins and answers chat commands
 - [x] Step 2: mine cobblestone at a generator
 - [x] Step 3: store the output in a nearby chest, and report in chat when it's full
-- [x] Step 4: swap in a spare pickaxe before the current one breaks (from a chest in reach; walking to chests comes later)
+- [x] Step 4: swap in a spare pickaxe before the current one breaks (from a chest in reach; walking to chests comes later), or craft a stone pickaxe at a crafting table in reach
 
 More chores come after the cobble loop works reliably.
 
@@ -83,11 +83,14 @@ Join `localhost` with Minecraft 26.1 (Multiplayer, then Direct Connection). Then
 
 Give the bot a pickaxe, stand it next to your generator (within reach of the cobblestone block), and type `mine`. It looks for a cobblestone block with lava right beside it, remembers that spot, and mines it every time a new block forms. `status` shows how many blocks it has mined.
 
+**Picking the block yourself.** If the bot picks the wrong block (for example part of your build, while the generator is empty), look at the right block, press F3, and read the "Targeted Block" numbers on the right. Then type `mine x y z` with those numbers. The bot saves that block to `base.json` and uses it for every plain `mine` after that, as long as it's in reach.
+
 **With a chest in reach** (a chest or barrel the bot can open without walking), the bot also:
 
 - **stores** everything except its tools every time it opens the chest: when its inventory fills up, and before every pickaxe swap. So the cobble you need to craft a new pickaxe is always in the chest.
 - **swaps** a pickaxe that's down to its last 10 uses for the best pickaxe in the chest, and puts the worn one back so you can repair or reuse it
-- **waits** when there's no spare pickaxe: it says "Waiting for a pickaxe in the chest", checks every 10 seconds, and carries on by itself once you put one in. After 2 minutes it stops.
+- **crafts** a stone pickaxe when there's no spare and a crafting table is in reach too. It takes 3 cobblestone and 2 sticks from its inventory or the chest. The cobble is usually there already, so you only need to put sticks in the chest.
+- **waits** when it can't swap or craft: it says "Waiting for a pickaxe in the chest", checks every 5 seconds, and carries on by itself once you put one in (or sticks, with a crafting table). After 2 minutes it stops.
 
 Type `store` to have it store right away. While mining, it stores at the next block and keeps going.
 
@@ -119,7 +122,7 @@ The bot has no Minecraft account, so the game shows it with the default Alex ski
 | `help` | Lists the commands |
 | `status` | Health, food, position, held item and durability, cobblestone count, free slots |
 | `come` | Walks to you. It never digs, places blocks or jumps gaps, so it won't walk off the island |
-| `mine` | Mines the cobblestone generator next to it, over and over (see below) |
+| `mine [x y z]` | Mines the cobblestone generator next to it, over and over (see above). With `x y z` it mines that block and remembers it |
 | `store` | Stores everything except tools in the chest in reach. While mining, it stores at the next block and keeps going |
 | `stop` | Stops mining or walking |
 | `build-island [x y z] [force]` | Builds the test island (default spot `0 64 0`). Needs op. It refuses if there are blocks in the way, unless you add `force` |

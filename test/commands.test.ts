@@ -86,3 +86,13 @@ test('store while walking over is refused', async () => {
   assert.equal(bot.said.at(-1), 'I can\'t store while doing goToOwner. Say "stop" first.')
   assert.equal(runner.current, 'goToOwner')
 })
+
+test('"mine" takes x y z, and rejects anything else', async () => {
+  const { bot, runner, cc } = setup()
+  await dispatch(cc, 'mine 1 two 3')
+  assert.equal(runner.current, null)
+  assert.match(bot.said.at(-1)!, /x y z/)
+  await dispatch(cc, 'mine 1 63 0')
+  assert.equal(runner.current, 'mineCobble')
+  await runner.stop()
+})
