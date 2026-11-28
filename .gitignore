@@ -39,3 +39,6 @@ server/
 
 # Per-world island layout, written by build-island
 base.json
+
+# Your own skin for the resource pack (someone else's artwork, so not committed)
+assets/resourcepacks/skybot-skin/skin.png

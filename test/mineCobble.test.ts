@@ -142,14 +142,49 @@ test('swaps a worn pickaxe for a fresh one from the chest', async () => {
   assert.ok(bot.said.includes('Swapped in a fresh pickaxe from the chest.'))
 })
 
-test('stops when the chest has no spare pickaxe', async () => {
+const QUICK_WAIT = { pickaxeWaitMs: 200, pickaxeCheckMs: 20 }
+
+test('waits for a spare pickaxe, then stops when none arrives', async () => {
   const { bot, events, runner } = setup(11)
   bot.addChest(CHEST, [pickaxe(5, 0)])
-  const started = runner.start(mineCobble, {})
+  const started = runner.start(mineCobble, QUICK_WAIT)
   assert.ok(started.ok)
   await started.value
   assert.equal(halted(events).reason, 'no_spare_pickaxe')
   assert.equal(events.filter((e) => e.type === 'block_mined').length, 1)
+  assert.ok(bot.said.some((m) => m.startsWith('My pickaxe is worn and there\'s no spare. Waiting for a pickaxe in the chest')))
+})
+
+test('stores the cobble before waiting, and carries on once a pickaxe is put in the chest', async () => {
+  const { bot, events, runner } = setup(11)
+  bot.inventory.push(cobble(40, 9))
+  bot.addChest(CHEST)
+  runner.start(mineCobble, { pickaxeWaitMs: 5000, pickaxeCheckMs: 20 })
+  await waitFor(() => bot.said.some((m) => m.startsWith('My pickaxe is worn')))
+
+  // The cobble went into the chest, so you can craft a pickaxe from it.
+  const chest = bot.chests.get('0,64,1')!
+  assert.equal(chest.items.filter((i) => i.name === 'cobblestone').reduce((n, i) => n + i.count, 0), 40)
+
+  chest.items.push(pickaxe(131, 20))
+  await waitFor(() => events.some((e) => e.type === 'pickaxe_swapped'))
+  const minedBefore = events.filter((e) => e.type === 'block_mined').length
+  await waitFor(() => events.filter((e) => e.type === 'block_mined').length > minedBefore)
+  await runner.stop()
+  assert.equal(halted(events).reason, 'cancelled')
+})
+
+test('"store" while mining stores at the next block and keeps going', async () => {
+  const { bot, events, runner } = setup()
+  bot.addChest(CHEST)
+  runner.start(mineCobble, {})
+  await waitFor(() => events.filter((e) => e.type === 'block_mined').length >= 2)
+  assert.equal(runner.request('store'), 'accepted')
+  await waitFor(() => events.some((e) => e.type === 'items_stored'))
+  const minedBefore = events.filter((e) => e.type === 'block_mined').length
+  await waitFor(() => events.filter((e) => e.type === 'block_mined').length > minedBefore)
+  await runner.stop()
+  assert.equal(halted(events).reason, 'cancelled')
 })
 
 test('uses the chests from base.json', async () => {

@@ -4,12 +4,13 @@
 import { halt } from '../actions/halt.ts'
 import { fail, ok, type Result } from '../actions/result.ts'
 import type { BotContext } from '../context.ts'
-import type { Task } from './types.ts'
+import type { Task, TaskInbox, TaskRequest } from './types.ts'
 
 interface Running {
   task: Task<any>
   controller: AbortController
   done: Promise<void>
+  requests: Set<TaskRequest>
 }
 
 export class TaskRunner {
@@ -45,10 +46,20 @@ export class TaskRunner {
 
     const controller = new AbortController()
     this.progressNote = null
-    const running: Running = { task, controller, done: Promise.resolve() }
+    const running: Running = { task, controller, done: Promise.resolve(), requests: new Set() }
     this.running = running
-    running.done = this.execute(task, parsed.data, controller)
+    const inbox: TaskInbox = { take: (request) => running.requests.delete(request) }
+    running.done = this.execute(task, parsed.data, controller, inbox)
     return ok(running.done)
+  }
+
+  // Asks the running task to do something between its steps.
+  // 'idle' if nothing is running, 'unsupported' if the task can't do it.
+  request (request: TaskRequest): 'accepted' | 'idle' | 'unsupported' {
+    if (!this.running) return 'idle'
+    if (!this.running.task.accepts?.includes(request)) return 'unsupported'
+    this.running.requests.add(request)
+    return 'accepted'
   }
 
   // Stops the running task. Returns false if nothing was running.
@@ -60,11 +71,11 @@ export class TaskRunner {
     return true
   }
 
-  private async execute<A> (task: Task<A>, args: A, controller: AbortController): Promise<void> {
+  private async execute<A> (task: Task<A>, args: A, controller: AbortController, inbox: TaskInbox): Promise<void> {
     const { ctx } = this
     ctx.log.emit({ type: 'task_started', task: task.name, data: { args } })
     try {
-      const outcome = await task.run(ctx, args, controller.signal)
+      const outcome = await task.run(ctx, args, controller.signal, inbox)
       if (outcome.ok) {
         ctx.log.emit({ type: 'task_finished', task: task.name, data: { summary: outcome.message } })
         ctx.bot.chat(outcome.message)
