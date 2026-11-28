@@ -1,7 +1,6 @@
 // Safety checks that tasks run between steps. A failed guard means halt.
 
 import type { Pos } from '../adapter/types.ts'
-import { hasRoomFor } from '../actions/inventory.ts'
 import { inReach } from '../actions/mining.ts'
 import { fail, type Failure } from '../actions/result.ts'
 import type { BotContext } from '../context.ts'
@@ -21,6 +20,3 @@ export const healthAbove = (min: number): Guard => (ctx) =>
 
 export const withinReachOf = (target: Pos): Guard => (ctx) =>
   inReach(ctx, target) ? null : fail('out_of_reach', 'someone moved me away from the generator')
-
-export const roomFor = (item: string): Guard => (ctx) =>
-  hasRoomFor(ctx, item) ? null : fail('inventory_full')
