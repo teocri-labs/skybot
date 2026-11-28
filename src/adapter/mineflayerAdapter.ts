@@ -166,7 +166,10 @@ class MineflayerAdapter implements BotAdapter {
   }
 
   async goto (target: Pos, range: number, signal: AbortSignal): Promise<void> {
-    const onAbort = () => this.bot.pathfinder.stop()
+    // A stop() asked for while standing still stays pending in the pathfinder
+    // and would cancel this walk right away. Setting a goal clears it.
+    this.bot.pathfinder.setGoal(null)
+    const onAbort = () => this.stopMoving()
     signal.addEventListener('abort', onAbort)
     try {
       await this.bot.pathfinder.goto(new goals.GoalNear(target.x, target.y, target.z, range))
@@ -175,7 +178,12 @@ class MineflayerAdapter implements BotAdapter {
     }
   }
 
-  stopMoving (): void { this.bot.pathfinder.stop() }
+  // pathfinder.stop() only takes effect at the next step of a walk. Called
+  // while standing still, it would cancel the next walk instead.
+  stopMoving (): void {
+    if (this.bot.pathfinder.isMoving()) this.bot.pathfinder.stop()
+    else this.bot.pathfinder.setGoal(null)
+  }
   clearControls (): void { this.bot.clearControlStates() }
 }
 
