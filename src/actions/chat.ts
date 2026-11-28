@@ -1,9 +1,5 @@
 import type { BotContext } from '../context.ts'
 
-export function say (ctx: BotContext, message: string): void {
-  ctx.bot.chat(message)
-}
-
 // Commands and server commands both go through chat. The bot must be op for
 // server commands to work.
 export async function runServerCommands (ctx: BotContext, commands: string[], delayMs: number, signal: AbortSignal): Promise<boolean> {

@@ -49,6 +49,9 @@ Putting **Worn pickaxes** back into the **Tools chest** and taking out the best 
 **Pickaxe craft**:
 Making a stone pickaxe at the **Crafting table** from 3 cobblestone and 2 sticks, taken from the inventory or the **Storage chest**. The bot tries it after a **Pickaxe swap** finds no **Spare pickaxe**.
 
+**Pickaxe supply**:
+Getting the bot a usable pickaxe: the best one it holds, else a **Pickaxe swap**, else a **Pickaxe craft**. It **Stores** on every chest visit, and does it all in one visit when the **Storage chest** is also the **Tools chest**.
+
 **Halt**:
 The bot stopping a chore on its own because something needs you, and saying why in chat.
 _Avoid_: Crash, abort

@@ -30,7 +30,11 @@ export class FakeBot implements BotAdapter {
     this.chests.set(posKey(p), { size, items })
   }
 
+  // How many times a chest was opened.
+  chestOpens = 0
+
   async openChest (p: Pos): Promise<ChestSession> {
+    this.chestOpens++
     const chest = this.chests.get(posKey(p))
     if (!chest) throw new Error('not a chest')
     const bot = this

@@ -24,7 +24,7 @@ function keeps (item: InventoryItem): boolean {
 }
 
 // Opens the chest, runs fn, and always closes it again.
-async function withChest<T> (ctx: BotContext, pos: Pos, fn: (chest: ChestSession) => Promise<Result<T>>): Promise<Result<T>> {
+export async function withChest<T> (ctx: BotContext, pos: Pos, fn: (chest: ChestSession) => Promise<Result<T>>): Promise<Result<T>> {
   if (!inReach(ctx, pos)) return fail('out_of_reach', 'the chest')
   let chest: ChestSession
   try {
@@ -39,47 +39,46 @@ async function withChest<T> (ctx: BotContext, pos: Pos, fn: (chest: ChestSession
   }
 }
 
+// The steps below work on a chest that's already open, so one visit can do several.
+
 // Puts everything except tools into the chest. Fails with chest_full if
 // anything is left over.
+export async function storeInto (ctx: BotContext, chest: ChestSession): Promise<Result<number>> {
+  const names = [...new Set(ctx.bot.items().filter((item) => !keeps(item)).map((item) => item.name))]
+  let stored = 0
+  for (const name of names) stored += await chest.depositAll(name)
+
+  const leftOver = ctx.bot.items().filter((item) => !keeps(item)).reduce((sum, item) => sum + item.count, 0)
+  if (leftOver > 0) return fail('chest_full', `stored ${stored}, ${leftOver} still in my inventory`)
+  return ok(stored)
+}
+
+// Puts pickaxes with minDurability uses or fewer back, so you can repair or
+// reuse them. If the chest is full they stay in the inventory, which is fine.
+export async function returnWornPickaxes (ctx: BotContext, chest: ChestSession, minDurability: number): Promise<void> {
+  for (const worn of ctx.bot.items().filter((item) => isPickaxe(item) && (item.durabilityLeft ?? 0) <= minDurability)) {
+    await chest.depositSlot(worn.slot)
+  }
+}
+
+// Takes the chest's best pickaxe with more than minDurability uses left.
+// no_spare_pickaxe if there isn't one.
+export async function takeBestPickaxe (chest: ChestSession, minDurability: number): Promise<Result<number>> {
+  const best = chest.items()
+    .filter((item) => isPickaxe(item) && (item.durabilityLeft ?? Infinity) > minDurability)
+    .sort((a, b) => (b.durabilityLeft ?? Infinity) - (a.durabilityLeft ?? Infinity))[0]
+  if (!best) return fail('no_spare_pickaxe')
+  if (!await chest.withdrawSlot(best.slot)) return fail('inventory_full', 'no room to take a pickaxe')
+  return ok(best.durabilityLeft ?? Infinity)
+}
+
+// Takes up to the given number of each item, as far as the chest has them.
+export async function takeItems (chest: ChestSession, wants: Record<string, number>): Promise<void> {
+  for (const [name, count] of Object.entries(wants)) {
+    if (count > 0) await chest.withdraw(name, count)
+  }
+}
+
 export function storeItems (ctx: BotContext, pos: Pos): Promise<Result<number>> {
-  return withChest(ctx, pos, async (chest) => {
-    const names = [...new Set(ctx.bot.items().filter((item) => !keeps(item)).map((item) => item.name))]
-    let stored = 0
-    for (const name of names) stored += await chest.depositAll(name)
-
-    const leftOver = ctx.bot.items().filter((item) => !keeps(item)).reduce((sum, item) => sum + item.count, 0)
-    if (leftOver > 0) return fail('chest_full', `stored ${stored}, ${leftOver} still in my inventory`)
-    return ok(stored)
-  })
-}
-
-// Takes up to the given number of each item out of the chest, as far as the
-// chest has them.
-export function withdrawItems (ctx: BotContext, pos: Pos, wants: Record<string, number>): Promise<Result<void>> {
-  return withChest(ctx, pos, async (chest) => {
-    for (const [name, count] of Object.entries(wants)) {
-      if (count > 0) await chest.withdraw(name, count)
-    }
-    return ok()
-  })
-}
-
-// Puts pickaxes with minDurability uses or fewer back into the chest, then
-// takes out the chest's best pickaxe. Returns that pickaxe's uses left.
-export function swapPickaxe (ctx: BotContext, pos: Pos, minDurability: number): Promise<Result<number>> {
-  return withChest(ctx, pos, async (chest) => {
-    // Worn pickaxes go back so you can repair or reuse them. If the chest is
-    // full they stay in the inventory, which is fine.
-    for (const worn of ctx.bot.items().filter((item) => isPickaxe(item) && (item.durabilityLeft ?? 0) <= minDurability)) {
-      await chest.depositSlot(worn.slot)
-    }
-
-    const best = chest.items()
-      .filter((item) => isPickaxe(item) && (item.durabilityLeft ?? Infinity) > minDurability)
-      .sort((a, b) => (b.durabilityLeft ?? Infinity) - (a.durabilityLeft ?? Infinity))[0]
-    if (!best) return fail('no_spare_pickaxe')
-
-    if (!await chest.withdrawSlot(best.slot)) return fail('inventory_full', 'no room to take a pickaxe')
-    return ok(best.durabilityLeft ?? Infinity)
-  })
+  return withChest(ctx, pos, (chest) => storeInto(ctx, chest))
 }

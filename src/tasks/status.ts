@@ -2,14 +2,14 @@
 
 import type { InventoryItem } from '../adapter/types.ts'
 import { countItem } from '../actions/inventory.ts'
-import { readStatus } from '../actions/status.ts'
 import type { BotContext } from '../context.ts'
 
 export function describeStatus (ctx: BotContext, currentTask: string | null, progress: string | null): string[] {
-  const s = readStatus(ctx)
+  const { bot } = ctx
+  const p = bot.position()
   const lines = [
-    `Health ${Math.round(s.health)}/20, food ${s.food}/20, at ${s.position.x} ${s.position.y} ${s.position.z}.`,
-    `Holding: ${describeItem(s.held)}. Cobblestone: ${countItem(ctx, 'cobblestone')}. Free slots: ${s.freeSlots}.`
+    `Health ${Math.round(bot.health())}/20, food ${bot.food()}/20, at ${Math.floor(p.x)} ${Math.floor(p.y)} ${Math.floor(p.z)}.`,
+    `Holding: ${describeItem(bot.heldItem())}. Cobblestone: ${countItem(ctx, 'cobblestone')}. Free slots: ${bot.emptySlots()}.`
   ]
   if (currentTask) lines.push(`Working on: ${currentTask}${progress ? `, ${progress}` : ''}.`)
   return lines
