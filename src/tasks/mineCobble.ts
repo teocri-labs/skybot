@@ -1,5 +1,7 @@
 // Mines a cobblestone generator over and over, using a chest in reach to
-// store what it mines and to swap worn pickaxes for fresh ones.
+// store what it mines and to swap worn pickaxes for fresh ones. It stores
+// every time it opens the chest, and when you say "store". With no spare
+// pickaxe it waits a while for you to put one in the chest.
 //
 // The generator and chests come from base.json if they're set there and in
 // reach. Otherwise the bot looks next to itself: a cobblestone block with lava
@@ -8,11 +10,13 @@
 
 import { z } from 'zod'
 import type { Pos } from '../adapter/types.ts'
-import { findChestInReach, isContainerAt, storeItems, swapPickaxe } from '../actions/chest.ts'
+import { storeItems, swapPickaxe } from '../actions/chest.ts'
 import { equipBestPickaxe, hasRoomFor } from '../actions/inventory.ts'
 import { blockNameAt, findGenerator, inReach, mineBlock, waitForBlockChange } from '../actions/mining.ts'
 import { fail } from '../actions/result.ts'
+import { pause } from '../actions/wait.ts'
 import type { BotContext } from '../context.ts'
+import { locateChest } from './chests.ts'
 import { healthAbove, runGuards, withinReachOf } from './guards.ts'
 import { defineTask, type TaskOutcome } from './types.ts'
 
@@ -25,7 +29,7 @@ const GENERATOR_TIMEOUT_MS = 30_000
 const RECHECK_MS = 1000
 const MIN_HEALTH = 6
 
-type State = 'locate' | 'prepare' | 'store' | 'swapPickaxe' | 'waitForBlock' | 'mine'
+type State = 'locate' | 'prepare' | 'store' | 'swapPickaxe' | 'waitForPickaxe' | 'waitForBlock' | 'mine'
 
 // Plain data, so progress could be saved and resumed later.
 export interface MineCobbleProgress {
@@ -36,16 +40,22 @@ export interface MineCobbleProgress {
   mined: number
   stored: number
   lastMinedAt: number
+  waitingSince: number | null
 }
 
 export const mineCobble = defineTask({
   name: 'mineCobble',
   description: 'Mine a cobblestone generator next to the bot until stopped, storing the cobble and swapping pickaxes with a chest in reach.',
-  args: z.object({}),
+  args: z.object({
+    // How long to wait for a spare pickaxe in the chest, and how often to look.
+    pickaxeWaitMs: z.number().int().positive().default(2 * 60_000),
+    pickaxeCheckMs: z.number().int().positive().default(10_000)
+  }),
+  accepts: ['store'],
 
-  async run (ctx, _args, signal): Promise<TaskOutcome> {
+  async run (ctx, args, signal, inbox): Promise<TaskOutcome> {
     const progress: MineCobbleProgress = {
-      state: 'locate', spot: null, storageChest: null, toolChest: null, mined: 0, stored: 0, lastMinedAt: Date.now()
+      state: 'locate', spot: null, storageChest: null, toolChest: null, mined: 0, stored: 0, lastMinedAt: Date.now(), waitingSince: null
     }
     const summary = () => `after ${progress.mined} blocks` + (progress.stored ? `, ${progress.stored} items stored` : '')
 
@@ -64,8 +74,8 @@ export const mineCobble = defineTask({
             progress.spot = found.value
             ctx.log.emit({ type: 'generator_found', task: 'mineCobble', data: { pos: found.value, source: 'search' } })
           }
-          progress.storageChest = locateChest(ctx, 'storage', ctx.layout.chests?.storage)
-          progress.toolChest = locateChest(ctx, 'tools', ctx.layout.chests?.tools) ?? progress.storageChest
+          progress.storageChest = locateChest(ctx, 'storage', 'mineCobble')
+          progress.toolChest = locateChest(ctx, 'tools', 'mineCobble') ?? progress.storageChest
 
           const { x, y, z } = progress.spot
           ctx.bot.chat(`Found the generator at ${x} ${y} ${z}. ` + (progress.storageChest
@@ -78,6 +88,14 @@ export const mineCobble = defineTask({
         case 'prepare': {
           const failure = runGuards(ctx, [healthAbove(MIN_HEALTH), withinReachOf(progress.spot!)])
           if (failure) return { ...failure, summary: summary() }
+
+          if (inbox.take('store')) {
+            if (progress.storageChest) {
+              progress.state = 'store'
+              break
+            }
+            ctx.bot.chat('There\'s no chest in my reach to store into.')
+          }
 
           if (!hasRoomFor(ctx, 'cobblestone')) {
             if (!progress.storageChest) return { ...fail('inventory_full'), summary: summary() }
@@ -96,26 +114,44 @@ export const mineCobble = defineTask({
         }
 
         case 'store': {
-          const chest = progress.storageChest!
-          const stored = await storeItems(ctx, chest)
-          if (!stored.ok) return { ...stored, summary: summary() }
-          progress.stored += stored.value
-          ctx.log.emit({ type: 'items_stored', task: 'mineCobble', data: { count: stored.value, chest } })
+          const failure = await store(ctx, progress)
+          if (failure) return { ...failure, summary: summary() }
+          progress.lastMinedAt = Date.now()
           progress.state = 'prepare'
           break
         }
 
         case 'swapPickaxe': {
-          const chest = progress.toolChest!
-          const swapped = await swapPickaxe(ctx, chest, MIN_PICKAXE_DURABILITY)
-          if (!swapped.ok) return { ...swapped, summary: summary() }
-          ctx.log.emit({ type: 'pickaxe_swapped', task: 'mineCobble', data: { durabilityLeft: Number.isFinite(swapped.value) ? swapped.value : null, chest } })
+          // Store first, so the cobble for crafting a new pickaxe is in the chest.
+          if (progress.storageChest) {
+            const failure = await store(ctx, progress)
+            if (failure) return { ...failure, summary: summary() }
+          }
+          const swapped = await trySwap(ctx, progress)
+          if (swapped === 'no_spare') {
+            progress.state = 'waitForPickaxe'
+            break
+          }
+          if (swapped !== 'ok') return { ...swapped, summary: summary() }
+          progress.state = 'waitForBlock'
+          break
+        }
 
-          // Equip right away: if the new pickaxe still isn't usable, stop
-          // instead of swapping back and forth.
-          const pickaxe = await equipBestPickaxe(ctx, MIN_PICKAXE_DURABILITY)
-          if (!pickaxe.ok) return { ...pickaxe, summary: summary() }
-          ctx.bot.chat('Swapped in a fresh pickaxe from the chest.')
+        case 'waitForPickaxe': {
+          if (progress.waitingSince === null) {
+            progress.waitingSince = Date.now()
+            ctx.bot.chat(`My pickaxe is worn and there's no spare. Waiting for a pickaxe in the chest (up to ${minutes(args.pickaxeWaitMs)}).`)
+          }
+          if (Date.now() - progress.waitingSince >= args.pickaxeWaitMs) {
+            return { ...fail('no_spare_pickaxe', `waited ${minutes(args.pickaxeWaitMs)}`), summary: summary() }
+          }
+          await pause(args.pickaxeCheckMs, signal)
+          if (signal.aborted) break
+
+          const swapped = await trySwap(ctx, progress)
+          if (swapped === 'no_spare') break
+          if (swapped !== 'ok') return { ...swapped, summary: summary() }
+          progress.waitingSince = null
           progress.state = 'waitForBlock'
           break
         }
@@ -147,14 +183,33 @@ export const mineCobble = defineTask({
   }
 })
 
-// A chest from base.json if it's there and in reach, else the nearest one in reach.
-function locateChest (ctx: BotContext, role: 'storage' | 'tools', fromLayout: Pos | undefined): Pos | null {
-  if (fromLayout && inReach(ctx, fromLayout) && isContainerAt(ctx, fromLayout)) {
-    ctx.log.emit({ type: 'chest_found', task: 'mineCobble', data: { pos: fromLayout, role, source: 'layout' } })
-    return fromLayout
-  }
-  if (role === 'tools') return null
-  const found = findChestInReach(ctx)
-  if (found) ctx.log.emit({ type: 'chest_found', task: 'mineCobble', data: { pos: found, role, source: 'search' } })
-  return found
+// Stores everything except tools. Returns a failure to halt on, or null.
+async function store (ctx: BotContext, progress: MineCobbleProgress) {
+  const chest = progress.storageChest!
+  const stored = await storeItems(ctx, chest)
+  if (!stored.ok) return stored
+  progress.stored += stored.value
+  ctx.log.emit({ type: 'items_stored', task: 'mineCobble', data: { count: stored.value, chest } })
+  return null
+}
+
+// Swaps in a spare pickaxe and equips it. 'no_spare' means try again later.
+async function trySwap (ctx: BotContext, progress: MineCobbleProgress) {
+  const chest = progress.toolChest!
+  const swapped = await swapPickaxe(ctx, chest, MIN_PICKAXE_DURABILITY)
+  if (!swapped.ok) return swapped.reason === 'no_spare_pickaxe' ? 'no_spare' as const : swapped
+  ctx.log.emit({ type: 'pickaxe_swapped', task: 'mineCobble', data: { durabilityLeft: Number.isFinite(swapped.value) ? swapped.value : null, chest } })
+
+  // Equip right away: if the new pickaxe still isn't usable, stop instead of
+  // swapping back and forth.
+  const pickaxe = await equipBestPickaxe(ctx, MIN_PICKAXE_DURABILITY)
+  if (!pickaxe.ok) return pickaxe
+  ctx.bot.chat('Swapped in a fresh pickaxe from the chest.')
+  progress.lastMinedAt = Date.now()
+  return 'ok' as const
+}
+
+function minutes (ms: number): string {
+  const m = Math.round(ms / 60_000)
+  return m === 1 ? '1 minute' : m >= 1 ? `${m} minutes` : `${Math.round(ms / 1000)} seconds`
 }

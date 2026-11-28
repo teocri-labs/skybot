@@ -24,18 +24,20 @@ export function connect (options: ConnectOptions): Promise<BotAdapter> {
     port: options.port,
     version: options.version,
     username: options.username,
-    auth: 'offline'
+    auth: 'offline',
+    // We report errors ourselves, with clearer messages.
+    hideErrors: true
   })
   bot.loadPlugin(pathfinder)
 
   bot.on('kicked', (reason) => console.log('Kicked from the server:', JSON.stringify(reason)))
-  bot.on('error', (err) => console.error('Bot error:', err.message))
-  bot.on('end', (reason) => options.onDisconnect(reason))
-
   return new Promise((resolve, reject) => {
+    // Until the bot is in, a connection error means connecting failed.
     bot.once('error', reject)
     bot.once('spawn', () => {
       bot.removeListener('error', reject)
+      bot.on('error', (err) => console.error('Bot error:', err.message))
+      bot.on('end', (reason) => options.onDisconnect(reason))
       configureSafeMovement(bot)
       resolve(new MineflayerAdapter(bot))
     })

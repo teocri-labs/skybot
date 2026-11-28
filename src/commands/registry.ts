@@ -7,9 +7,10 @@ import { help } from './help.ts'
 import { mine } from './mine.ts'
 import { status } from './status.ts'
 import { stop } from './stop.ts'
+import { store } from './store.ts'
 import type { Command, CommandContext } from './types.ts'
 
-export const commands: Command<any>[] = [help, status, come, mine, stop, buildIsland]
+export const commands: Command<any>[] = [help, status, come, mine, store, stop, buildIsland]
 
 // Runs a chat message as a command. Normal chat that isn't a command is ignored.
 export async function dispatch (cc: CommandContext, message: string): Promise<void> {

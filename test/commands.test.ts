@@ -18,7 +18,7 @@ function setup () {
 test('help lists every command', async () => {
   const { bot, cc } = setup()
   await dispatch(cc, 'help')
-  assert.equal(bot.said[0], 'Commands: help, status, come, mine, stop, build-island.')
+  assert.equal(bot.said[0], 'Commands: help, status, come, mine, store, stop, build-island.')
 })
 
 test('normal chat is ignored', async () => {
@@ -59,4 +59,30 @@ test('build-island refuses to build over existing blocks', async () => {
   const halted = events.find((e) => e.type === 'halted')
   assert.equal(halted?.data.reason, 'area_not_empty')
   assert.ok(!bot.said.some((m) => m.startsWith('/fill')))
+})
+
+test('store when idle stores into the chest in reach', async () => {
+  const { bot, runner, cc } = setup()
+  bot.inventory.push({ name: 'cobblestone', count: 12, stackSize: 64, slot: 9, durabilityLeft: null, maxDurability: null })
+  bot.addChest({ x: 0, y: 64, z: 1 })
+  await dispatch(cc, 'store')
+  while (runner.current) await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.equal(bot.said.at(-1), 'Stored 12 items in the chest.')
+})
+
+test('store without a chest in reach says so', async () => {
+  const { bot, runner, cc } = setup()
+  await dispatch(cc, 'store')
+  while (runner.current) await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.equal(bot.said.at(-1), 'Stopped: there\'s no chest in my reach.')
+})
+
+test('store while walking over is refused', async () => {
+  const { bot, runner, cc } = setup()
+  bot.goto = () => new Promise(() => {})
+  bot.players.set('Owner', { x: 3, y: 64, z: 3 })
+  await dispatch(cc, 'come')
+  await dispatch(cc, 'store')
+  assert.equal(bot.said.at(-1), 'I can\'t store while doing goToOwner. Say "stop" first.')
+  assert.equal(runner.current, 'goToOwner')
 })

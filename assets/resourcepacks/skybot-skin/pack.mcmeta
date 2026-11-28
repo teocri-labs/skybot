@@ -1,0 +1,8 @@
+{
+  "pack": {
+    "description": "Skybot's skin (replaces the default Alex skin)",
+    "pack_format": 65,
+    "min_format": 65,
+    "max_format": 999
+  }
+}

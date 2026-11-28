@@ -49,7 +49,12 @@ async function main (): Promise<void> {
   })
 }
 
-main().catch((err: Error) => {
-  console.error(err.message)
+main().catch((err: Error & { code?: string }) => {
+  if (err.code === 'ECONNREFUSED') {
+    const { host, port } = { host: process.env.MC_HOST || 'localhost', port: process.env.MC_PORT || 25565 }
+    console.error(`Can't reach the server at ${host}:${port}. Is it running? Start it with server/start.sh and wait for "Done".`)
+  } else {
+    console.error(err.message)
+  }
   process.exit(1)
 })

@@ -9,7 +9,8 @@
     "typecheck": "tsc",
     "lint:deps": "depcruise src",
     "test": "tsx --test test/*.test.ts",
-    "check": "npm run typecheck && npm run lint:deps && npm test"
+    "check": "npm run typecheck && npm run lint:deps && npm test",
+    "skin": "tsx scripts/skin.ts"
   },
   "engines": {
     "node": ">=22"
@@ -26,7 +27,9 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "@types/pngjs": "^6.0.5",
     "dependency-cruiser": "^18.9.0",
+    "pngjs": "^7.0.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   },

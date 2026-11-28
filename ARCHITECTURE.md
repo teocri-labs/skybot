@@ -59,6 +59,7 @@ No module-level singletons. A second bot is a second `BotContext`.
 - Each task exports `{ name, description, args, run(ctx, args, signal) }`. The same metadata later becomes the menu an AI planner picks from.
 - Tasks run as a loop of small steps: **check guards → do one step → emit an event**. Steps are short so a cancel takes effect quickly.
 - Every task accepts an `AbortSignal`. The `stop` command always works, even mid-loop.
+- A task can also accept **requests** (`accepts: ['store']`): small asks that a command passes through `runner.request()` and the task picks up between steps, without stopping. Tasks that don't accept a request get it refused.
 - Multi-step tasks are written as a plain state machine (an enum plus a switch), e.g. `walkToSpot → mine → checkInventory → deposit → …`. No class per state.
 - Task progress is plain serializable data, so resuming after a reconnect can be added later without a rewrite. Reconnect logic itself is out of scope for now.
 

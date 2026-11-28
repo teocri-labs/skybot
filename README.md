@@ -85,19 +85,32 @@ Give the bot a pickaxe, stand it next to your generator (within reach of the cob
 
 **With a chest in reach** (a chest or barrel the bot can open without walking), the bot also:
 
-- stores everything except its tools in the chest whenever its inventory fills up, then keeps mining
-- swaps a pickaxe that's down to its last 10 uses for the best pickaxe in the chest, and puts the worn one back so you can repair or reuse it
+- **stores** everything except its tools every time it opens the chest: when its inventory fills up, and before every pickaxe swap. So the cobble you need to craft a new pickaxe is always in the chest.
+- **swaps** a pickaxe that's down to its last 10 uses for the best pickaxe in the chest, and puts the worn one back so you can repair or reuse it
+- **waits** when there's no spare pickaxe: it says "Waiting for a pickaxe in the chest", checks every 10 seconds, and carries on by itself once you put one in. After 2 minutes it stops.
+
+Type `store` to have it store right away. While mining, it stores at the next block and keeps going.
 
 If you used `build-island`, it uses the storage and tools chests from `base.json` instead.
 
 It stops by itself and tells you why when:
 
 - the chest is full (or, without a chest, its inventory is full)
-- its pickaxe is worn and there's no usable spare in the chest (or, without a chest, in its inventory)
+- its pickaxe is worn and no spare shows up in the chest within 2 minutes (or, without a chest, there's no spare in its inventory)
 - no cobblestone forms for 30 seconds
 - the generator or chest is out of reach
 
 Calling it with `come` also stops the mining.
+
+## Giving the bot a skin
+
+The bot has no Minecraft account, so the game shows it with the default Alex skin. A resource pack on your own Minecraft can replace that skin. Only your client changes, and players with their own skins look the same as before. It does replace Alex for any other skinless player too.
+
+1. Save the skin you want as `assets/resourcepacks/skybot-skin/skin.png`. It needs to be a 64x64 skin PNG, slim or classic arms both work. It stays out of git.
+2. Run `npm run skin install`. It builds the pack, fits the arms to both Alex models, and copies it into `~/.minecraft/resourcepacks`. Set `MINECRAFT_DIR` first if your launcher uses another folder.
+3. In Minecraft, go to Options, then Resource Packs, and move "skybot-skin" to the right.
+
+`npm run skin uninstall` removes it again. If Minecraft marks the pack as made for another version, you can still turn it on.
 
 ## Chat commands
 
@@ -107,6 +120,7 @@ Calling it with `come` also stops the mining.
 | `status` | Health, food, position, held item and durability, cobblestone count, free slots |
 | `come` | Walks to you. It never digs, places blocks or jumps gaps, so it won't walk off the island |
 | `mine` | Mines the cobblestone generator next to it, over and over (see below) |
+| `store` | Stores everything except tools in the chest in reach. While mining, it stores at the next block and keeps going |
 | `stop` | Stops mining or walking |
 | `build-island [x y z] [force]` | Builds the test island (default spot `0 64 0`). Needs op. It refuses if there are blocks in the way, unless you add `force` |
 
