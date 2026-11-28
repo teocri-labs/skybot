@@ -160,13 +160,26 @@ class MineflayerAdapter implements BotAdapter {
     return new MineflayerChest(this.bot, chest)
   }
 
+  async craft (name: string, tablePos: Pos): Promise<void> {
+    const type = this.bot.registry.itemsByName[name]?.id
+    if (type === undefined) throw new Error(`Unknown item ${name}`)
+    const table = this.bot.blockAt(vec(tablePos))
+    if (!table) throw new Error('The crafting table is not loaded')
+    const recipe = this.bot.recipesFor(type, null, 1, table)[0]
+    if (!recipe) throw new Error(`No recipe for ${name} with what I have`)
+    await this.bot.craft(recipe, 1, table)
+  }
+
   playerPosition (username: string): Pos | null {
     const entity = this.bot.players[username]?.entity
     return entity ? pos(entity.position) : null
   }
 
   async goto (target: Pos, range: number, signal: AbortSignal): Promise<void> {
-    const onAbort = () => this.bot.pathfinder.stop()
+    // A stop() asked for while standing still stays pending in the pathfinder
+    // and would cancel this walk right away. Setting a goal clears it.
+    this.bot.pathfinder.setGoal(null)
+    const onAbort = () => this.stopMoving()
     signal.addEventListener('abort', onAbort)
     try {
       await this.bot.pathfinder.goto(new goals.GoalNear(target.x, target.y, target.z, range))
@@ -175,7 +188,12 @@ class MineflayerAdapter implements BotAdapter {
     }
   }
 
-  stopMoving (): void { this.bot.pathfinder.stop() }
+  // pathfinder.stop() only takes effect at the next step of a walk. Called
+  // while standing still, it would cancel the next walk instead.
+  stopMoving (): void {
+    if (this.bot.pathfinder.isMoving()) this.bot.pathfinder.stop()
+    else this.bot.pathfinder.setGoal(null)
+  }
   clearControls (): void { this.bot.clearControlStates() }
 }
 
@@ -227,6 +245,23 @@ class MineflayerChest implements ChestSession {
     if (dest === null) return false
     await this.bot.moveSlotItem(chestSlot, dest)
     return true
+  }
+
+  async withdraw (name: string, count: number): Promise<number> {
+    const type = this.bot.registry.itemsByName[name]?.id
+    if (type === undefined) return 0
+    const available = this.window.containerItems()
+      .filter((item) => item.type === type)
+      .reduce((sum, item) => sum + item.count, 0)
+    const wanted = Math.min(available, count)
+    if (wanted === 0) return 0
+    const before = this.countInInventory(type)
+    try {
+      await this.window.withdraw(type, null, wanted)
+    } catch {
+      // The inventory filled up part way. Report what actually moved.
+    }
+    return this.countInInventory(type) - before
   }
 
   close (): void {

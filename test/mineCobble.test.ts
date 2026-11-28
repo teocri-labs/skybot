@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mineCobble } from '../src/tasks/mineCobble.ts'
 import { TaskRunner } from '../src/tasks/runner.ts'
-import { addGenerator, cobble, FakeBot, makeContext, pickaxe } from './fakeBot.ts'
+import { addGenerator, cobble, FakeBot, makeContext, pickaxe, sticks } from './fakeBot.ts'
 
 const SPOT = { x: 1, y: 63, z: 0 }
 
@@ -201,6 +201,64 @@ test('uses the chests from base.json', async () => {
   await runner.stop()
   const swapped = events.find((e) => e.type === 'pickaxe_swapped')
   assert.deepEqual(swapped?.type === 'pickaxe_swapped' && swapped.data.chest, tools)
+})
+
+test('"mine x y z" mines that block and remembers it', async () => {
+  const bot = new FakeBot()
+  bot.inventory = [pickaxe(12)]
+  addGenerator(bot, SPOT)
+  // A cobblestone block of the structure, also next to the lava.
+  bot.setBlock({ x: -1, y: 63, z: 0 }, 'cobblestone')
+  const { ctx, events } = makeContext(bot)
+  const started = new TaskRunner(ctx).start(mineCobble, { spot: SPOT })
+  assert.ok(started.ok)
+  await started.value
+  const mined = events.filter((e) => e.type === 'block_mined')
+  assert.equal(mined.length, 2)
+  assert.deepEqual(ctx.layout.generator, SPOT)
+  assert.equal(bot.blockAt({ x: -1, y: 63, z: 0 })!.name, 'cobblestone', 'left the structure alone')
+})
+
+test('"mine x y z" refuses a block out of reach', async () => {
+  const { ctx, events } = setup()
+  const started = new TaskRunner(ctx).start(mineCobble, { spot: { x: 20, y: 63, z: 0 } })
+  assert.ok(started.ok)
+  await started.value
+  assert.equal(halted(events).reason, 'out_of_reach')
+})
+
+const TABLE = { x: -1, y: 64, z: -1 }
+
+test('crafts a stone pickaxe from the chest when there is no spare', async () => {
+  const { bot, events, runner } = setup(11)
+  bot.inventory.push(cobble(40, 9))
+  bot.addChest(CHEST, [sticks(4, 0)])
+  bot.setBlock(TABLE, 'crafting_table')
+  runner.start(mineCobble, QUICK_WAIT)
+  await waitFor(() => events.some((e) => e.type === 'pickaxe_crafted'))
+  const minedBefore = events.filter((e) => e.type === 'block_mined').length
+  await waitFor(() => events.filter((e) => e.type === 'block_mined').length > minedBefore)
+  await runner.stop()
+
+  assert.ok(bot.said.includes('Crafted a stone pickaxe at the crafting table.'))
+  const chest = bot.chests.get('0,64,1')!
+  const inChest = (name: string) => chest.items.filter((i) => i.name === name).reduce((n, i) => n + i.count, 0)
+  assert.equal(inChest('cobblestone'), 37)
+  assert.equal(inChest('stick'), 2)
+  assert.equal(inChest('stone_pickaxe'), 1, 'the worn pickaxe went back')
+})
+
+test('waits for sticks, then crafts once they are in the chest', async () => {
+  const { bot, events, runner } = setup(11)
+  bot.inventory.push(cobble(40, 9))
+  bot.addChest(CHEST)
+  bot.setBlock(TABLE, 'crafting_table')
+  runner.start(mineCobble, { pickaxeWaitMs: 5000, pickaxeCheckMs: 20 })
+  await waitFor(() => bot.said.some((m) => m.includes('sticks and cobblestone to craft one')))
+  bot.chests.get('0,64,1')!.items.push(sticks(2, 20))
+  await waitFor(() => events.some((e) => e.type === 'pickaxe_crafted'))
+  await runner.stop()
+  assert.equal(halted(events).reason, 'cancelled')
 })
 
 async function waitFor (condition: () => boolean, timeoutMs = 2000) {

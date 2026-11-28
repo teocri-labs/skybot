@@ -22,6 +22,8 @@ export type FailureReason =
   | 'chest_unavailable'
   | 'no_spare_pickaxe'
   | 'chest_not_found'
+  | 'no_ingredients'
+  | 'craft_failed'
 
 export type Result<T = void> =
   | { ok: true, value: T }
@@ -60,6 +62,8 @@ const MESSAGES: Record<FailureReason, string> = {
   chest_full: 'the chest is full. Empty it or give me another one',
   chest_unavailable: 'I couldn\'t open the chest',
   chest_not_found: 'there\'s no chest in my reach',
+  no_ingredients: 'I don\'t have what I need to craft that',
+  craft_failed: 'I couldn\'t craft a pickaxe',
   no_spare_pickaxe: 'my pickaxe is about to break and there\'s no spare in the chest. Put a pickaxe in the chest and say "mine" again'
 }
 

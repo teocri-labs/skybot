@@ -75,8 +75,44 @@ export class FakeBot implements BotAdapter {
         bot.free--
         return true
       },
+      async withdraw (name, count) {
+        let moved = 0
+        for (const item of chest.items.filter((i) => i.name === name)) {
+          if (moved >= count) break
+          const take = Math.min(item.count, count - moved)
+          const slot = freeInvSlot()
+          if (slot === null || bot.free === 0) break
+          item.count -= take
+          if (item.count === 0) chest.items = chest.items.filter((i) => i !== item)
+          bot.inventory.push({ ...item, count: take, slot })
+          bot.free--
+          moved += take
+        }
+        return moved
+      },
       close () {}
     }
+  }
+
+  // Crafting uses up 3 cobblestone and 2 sticks, whatever the item.
+  async craft (name: string, tablePos: Pos): Promise<void> {
+    if (this.blocks.get(posKey(tablePos)) !== 'crafting_table') throw new Error('not a crafting table')
+    for (const [need, count] of [['cobblestone', 3], ['stick', 2]] as const) {
+      let left: number = count
+      for (const item of this.inventory.filter((i) => i.name === need)) {
+        const take = Math.min(item.count, left)
+        item.count -= take
+        left -= take
+      }
+      if (left > 0) throw new Error(`not enough ${need}`)
+    }
+    const emptied = this.inventory.filter((i) => i.count === 0).length
+    this.inventory = this.inventory.filter((i) => i.count > 0)
+    this.free += emptied
+    let slot = 9
+    while (this.inventory.some((i) => i.slot === slot)) slot++
+    this.inventory.push({ ...pickaxe(131, slot), name })
+    this.free--
   }
 
   setBlock (p: Pos, name: string): void {
@@ -141,6 +177,10 @@ export function pickaxe (durabilityLeft: number, slot = 36): InventoryItem {
 
 export function cobble (count: number, slot: number): InventoryItem {
   return { name: 'cobblestone', count, stackSize: 64, slot, durabilityLeft: null, maxDurability: null }
+}
+
+export function sticks (count: number, slot: number): InventoryItem {
+  return { name: 'stick', count, stackSize: 64, slot, durabilityLeft: null, maxDurability: null }
 }
 
 export function makeContext (bot: FakeBot, layout: BaseLayout = { ...EMPTY_LAYOUT }): { ctx: BotContext, events: LoggedEvent[] } {

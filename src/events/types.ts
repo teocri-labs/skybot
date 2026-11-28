@@ -10,13 +10,14 @@ export type BotEvent =
   | { type: 'task_started', task: string, data: { args: unknown } }
   | { type: 'task_finished', task: string, data: { summary: string } }
   | { type: 'halted', task?: string, data: { reason: string, detail?: string } }
-  | { type: 'generator_found', task: string, data: { pos: Pos, source: 'layout' | 'search' } }
+  | { type: 'generator_found', task: string, data: { pos: Pos, source: 'command' | 'layout' | 'search' } }
   | { type: 'block_mined', task: string, data: { block: string, total: number } }
   | { type: 'tool_equipped', task: string, data: { item: string, durabilityLeft: number | null } }
   | { type: 'layout_saved', task: string, data: { path: string } }
   | { type: 'chest_found', task: string, data: { pos: Pos, role: 'storage' | 'tools', source: 'layout' | 'search' } }
   | { type: 'items_stored', task: string, data: { count: number, chest: Pos } }
   | { type: 'pickaxe_swapped', task: string, data: { durabilityLeft: number | null, chest: Pos } }
+  | { type: 'pickaxe_crafted', task: string, data: { item: string, table: Pos } }
 
 export type EventType = BotEvent['type']
 

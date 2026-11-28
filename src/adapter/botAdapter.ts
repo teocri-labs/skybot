@@ -12,6 +12,9 @@ export interface ChestSession {
   depositSlot (inventorySlot: number): Promise<boolean>
   // Moves one chest slot into the inventory. false if the inventory is full.
   withdrawSlot (chestSlot: number): Promise<boolean>
+  // Moves up to count items with this name from the chest into the inventory.
+  // Returns how many moved.
+  withdraw (name: string, count: number): Promise<number>
   close (): void
 }
 
@@ -50,6 +53,10 @@ export interface BotAdapter {
 
   // Containers. Rejects if the block isn't a container or can't be opened.
   openChest (pos: Pos): Promise<ChestSession>
+
+  // Crafts one of the item at the crafting table at tablePos, from what's in
+  // the inventory. Rejects if there's no recipe for it with these ingredients.
+  craft (name: string, tablePos: Pos): Promise<void>
 
   // Other players
   playerPosition (username: string): Pos | null

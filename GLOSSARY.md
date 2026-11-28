@@ -18,6 +18,10 @@ _Avoid_: Output chest
 **Tools chest**:
 The chest or barrel the bot takes a **Spare pickaxe** from and puts a **Worn pickaxe** back into.
 
+**Crafting table**:
+A crafting table in the bot's reach, where it makes a new stone pickaxe when there's no **Spare pickaxe**.
+_Avoid_: Workbench
+
 **Layout**:
 Where the **Generator**, **Stand spot** and chests are at one base.
 _Avoid_: Map, config
@@ -41,6 +45,9 @@ _Avoid_: Deposit, dump, unload
 
 **Pickaxe swap**:
 Putting **Worn pickaxes** back into the **Tools chest** and taking out the best **Spare pickaxe**.
+
+**Pickaxe craft**:
+Making a stone pickaxe at the **Crafting table** from 3 cobblestone and 2 sticks, taken from the inventory or the **Storage chest**. The bot tries it after a **Pickaxe swap** finds no **Spare pickaxe**.
 
 **Halt**:
 The bot stopping a chore on its own because something needs you, and saying why in chat.
