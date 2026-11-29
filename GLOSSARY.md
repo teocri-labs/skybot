@@ -9,7 +9,11 @@ The block where lava and water keep making new cobblestone for the bot to mine.
 _Avoid_: Cobble machine, farm
 
 **Stand spot**:
-Where the bot stands while it mines the **Generator**.
+Where the bot stands while it does a chore: mining the **Generator**, or tending the **Tree spot**.
+
+**Tree spot**:
+The block where the bot's oak sapling grows into a tree, and where it replants after chopping.
+_Avoid_: Tree farm, sapling spot
 
 **Storage chest**:
 The chest or barrel the bot **Stores** into. It can be the same container as the **Tools chest**.
@@ -23,7 +27,7 @@ A crafting table in the bot's reach, where it makes a new stone pickaxe when the
 _Avoid_: Workbench
 
 **Layout**:
-Where the **Generator**, **Stand spot** and chests are at one base.
+Where the **Generator**, **Tree spot**, **Stand spots** and chests are at one base.
 _Avoid_: Map, config
 
 ## Items
@@ -47,7 +51,7 @@ _Avoid_: Deposit, dump, unload
 Putting **Worn pickaxes** back into the **Tools chest** and taking out the best **Spare pickaxe**.
 
 **Pickaxe craft**:
-Making a stone pickaxe at the **Crafting table** from 3 cobblestone and 2 sticks, taken from the inventory or the **Storage chest**. The bot tries it after a **Pickaxe swap** finds no **Spare pickaxe**.
+Making a stone pickaxe at the **Crafting table** from 3 cobblestone and 2 sticks, taken from the inventory or the **Storage chest**. Missing sticks are made from planks, and missing planks from a log, always the minimum, using leftovers first. The bot tries it after a **Pickaxe swap** finds no **Spare pickaxe**.
 
 **Pickaxe supply**:
 Getting the bot a usable pickaxe: the best one it holds, else a **Pickaxe swap**, else a **Pickaxe craft**. It **Stores** on every chest visit, and does it all in one visit when the **Storage chest** is also the **Tools chest**.

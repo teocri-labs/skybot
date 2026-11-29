@@ -13,6 +13,9 @@ export const layoutSchema = z.object({
   generator: pos.optional(),
   // Where the bot stands while mining.
   standSpot: pos.optional(),
+  // The block where the sapling grows, and where the bot stands to tend it.
+  treeSpot: pos.optional(),
+  treeStand: pos.optional(),
   chests: z.object({
     storage: pos.optional(),
     tools: pos.optional()

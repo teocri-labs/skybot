@@ -6,8 +6,8 @@
 import type { Pos } from '../adapter/types.ts'
 import { posKey } from '../adapter/types.ts'
 import type { BotContext } from '../context.ts'
-import { returnWornPickaxes, storeInto, takeBestPickaxe, takeItems, withChest } from './chest.ts'
-import { craftStonePickaxe, hasAll, missingForStonePickaxe } from './craft.ts'
+import { returnWornPickaxes, storeInto, takeBestPickaxe, withChest } from './chest.ts'
+import { craftStonePickaxe, hasIngredientsForStonePickaxe, takeIngredientsForStonePickaxe } from './craft.ts'
 import { equipBestPickaxe } from './inventory.ts'
 import { fail, ok, type Result } from './result.ts'
 
@@ -66,7 +66,7 @@ export async function ensurePickaxe (ctx: BotContext, places: SupplyPlaces, minD
         return ok(true)
       }
       if (taken.reason !== 'no_spare_pickaxe') return taken
-      if (same && craftingTable) await takeItems(chest, missingForStonePickaxe(ctx))
+      if (same && craftingTable) await takeIngredientsForStonePickaxe(ctx, chest)
       return ok(false)
     })
     if (!visit.ok) return done(visit)
@@ -75,14 +75,12 @@ export async function ensurePickaxe (ctx: BotContext, places: SupplyPlaces, minD
 
   // Pickaxe craft.
   if (!craftingTable) return done(fail('no_spare_pickaxe'))
-  const missing = missingForStonePickaxe(ctx)
-  if (!hasAll(missing) && storageChest && !same) {
-    const visit = await withChest(ctx, storageChest, async (chest) => { await takeItems(chest, missing); return ok() })
+  if (!hasIngredientsForStonePickaxe(ctx) && storageChest && !same) {
+    const visit = await withChest(ctx, storageChest, async (chest) => { await takeIngredientsForStonePickaxe(ctx, chest); return ok() })
     if (!visit.ok) return done(visit)
   }
-  const crafted = await craftStonePickaxe(ctx, craftingTable)
+  const crafted = await craftStonePickaxe(ctx, craftingTable, task)
   if (!crafted.ok) return done(crafted.reason === 'no_ingredients' ? fail('no_spare_pickaxe') : crafted)
-  ctx.log.emit({ type: 'pickaxe_crafted', task, data: { item: 'stone_pickaxe', table: craftingTable } })
   return done(await equip(ctx, minDurability, 'crafted'))
 }
 

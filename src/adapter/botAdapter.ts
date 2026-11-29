@@ -47,6 +47,11 @@ export interface BotAdapter {
   findBlocks (names: ReadonlySet<string>, maxDistance: number, count: number): Pos[]
   canDig (pos: Pos): boolean
   dig (pos: Pos): Promise<void>
+  // Places an item from the inventory as a block at pos, on top of the block
+  // below it. Rejects if the bot has none or the block wasn't placed.
+  place (itemName: string, pos: Pos): Promise<void>
+  // Where dropped items lie within radius of center.
+  droppedItems (center: Pos, radius: number): Pos[]
   stopDigging (): void
   // Resolves when the block at pos changes, after timeoutMs, or on abort.
   waitForBlockChange (pos: Pos, timeoutMs: number, signal: AbortSignal): Promise<void>

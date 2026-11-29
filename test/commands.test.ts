@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { commands, dispatch } from '../src/commands/registry.ts'
 import type { CommandContext } from '../src/commands/types.ts'
+import { CraftTally } from '../src/events/craftTally.ts'
 import { TaskRunner } from '../src/tasks/runner.ts'
 import { addGenerator, FakeBot, makeContext, pickaxe } from './fakeBot.ts'
 
@@ -11,14 +12,14 @@ function setup () {
   addGenerator(bot, { x: 1, y: 63, z: 0 })
   const { ctx, events } = makeContext(bot)
   const runner = new TaskRunner(ctx)
-  const cc: CommandContext = { ctx, runner, commandNames: commands.map((c) => c.name), reply: (m) => bot.chat(m) }
+  const cc: CommandContext = { ctx, runner, commandNames: commands.map((c) => c.name), crafts: new CraftTally(ctx.log), reply: (m) => bot.chat(m) }
   return { bot, events, runner, cc }
 }
 
 test('help lists every command', async () => {
   const { bot, cc } = setup()
   await dispatch(cc, 'help')
-  assert.equal(bot.said[0], 'Commands: help, status, come, mine, store, stop, build-island.')
+  assert.equal(bot.said[0], 'Commands: help, status, come, mine, store, crafted, trees, tree, tree-stand, stop, build-island.')
 })
 
 test('normal chat is ignored', async () => {
@@ -95,4 +96,22 @@ test('"mine" takes x y z, and rejects anything else', async () => {
   await dispatch(cc, 'mine 1 63 0')
   assert.equal(runner.current, 'mineCobble')
   await runner.stop()
+})
+
+test('"crafted" sums up the crafts since the start', async () => {
+  const { bot, cc } = setup()
+  await dispatch(cc, 'crafted')
+  assert.equal(bot.said.at(-1), 'I haven\'t crafted anything since I started.')
+  const table = { x: 0, y: 64, z: 0 }
+  cc.ctx.log.emit({ type: 'crafted', task: 't', data: { made: { stick: 4 }, used: { oak_planks: 2 }, table } })
+  cc.ctx.log.emit({ type: 'crafted', task: 't', data: { made: { stone_pickaxe: 1 }, used: { cobblestone: 3, stick: 2 }, table } })
+  await dispatch(cc, 'crafted')
+  assert.equal(bot.said.at(-1), 'Since I started, I crafted 4 stick, 1 stone_pickaxe, and used 2 oak_planks, 3 cobblestone, 2 stick.')
+})
+
+test('"tree x y z" remembers the tree spot', async () => {
+  const { bot, cc } = setup()
+  await dispatch(cc, 'tree 3 64 0')
+  assert.deepEqual(cc.ctx.layout.treeSpot, { x: 3, y: 64, z: 0 })
+  assert.match(bot.said.at(-1)!, /the tree grows at 3 64 0/)
 })

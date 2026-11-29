@@ -61,7 +61,7 @@ No module-level singletons. A second bot is a second `BotContext`.
 - Every task accepts an `AbortSignal`. The `stop` command always works, even mid-loop.
 - A task can also accept **requests** (`accepts: ['store']`): small asks that a command passes through `runner.request()` and the task picks up between steps, without stopping. Tasks that don't accept a request get it refused.
 - Multi-step tasks are written as a plain state machine (an enum plus a switch), e.g. `walkToSpot → mine → checkInventory → deposit → …`. No class per state.
-- Task progress is plain serializable data, so resuming after a reconnect can be added later without a rewrite. Reconnect logic itself is out of scope for now.
+- Task state lives in local variables of `run()`. Resuming after a reconnect is out of scope for now; when it comes, a task can rebuild its state from the world (what's in the chest, what's at the generator).
 
 ## Actions
 
@@ -85,8 +85,8 @@ No module-level singletons. A second bot is a second `BotContext`.
 ## Layout: base.json
 
 - Tasks get every coordinate (generator, stand spot, chests) from `base.json`. No hardcoded coordinates in tasks.
-  - One exception for now: on a map not made by the island builder, `base.json` has no generator yet, so `mineCobble` looks for one next to the bot. It never writes what it finds back.
-- The island builder writes `base.json`. Tasks only read it.
+  - One exception for now: on a map not made by the island builder, `base.json` may have no generator yet, so `mineCobble` looks for one next to the bot. It never writes what it finds back.
+- The island builder writes `base.json`, and so do places the owner names in chat (`mine x y z`, `tree x y z`, `tree-stand x y z`). Tasks otherwise only read it.
 - The file has a `version` field and is validated with a schema on load. An invalid layout fails at startup, not mid-run.
 
 ## Events

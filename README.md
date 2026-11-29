@@ -47,7 +47,7 @@ scripts/setup-server.sh --world ~/Downloads/<the map>.zip
 scripts/setup-server.sh
 ```
 
-The script downloads the official 26.1 server from Mojang, checks your Java, asks you to accept the Minecraft EULA, and writes the settings: offline mode (so the bot needs no Minecraft account), peaceful, and a void generator, so new chunks stay empty. The server only listens on your own computer (`127.0.0.1`), because offline mode lets anyone join under any name.
+The script downloads the official 26.1 server from Mojang, checks your Java, asks you to accept the Minecraft EULA, and writes the settings: offline mode (so the bot needs no Minecraft account), peaceful, and a void generator, so new chunks stay empty. To get mobs, run it again with `--difficulty easy` (or `normal`, `hard`) and restart the server. The bot can't fight yet: it only stops when its health gets low. The server only listens on your own computer (`127.0.0.1`), because offline mode lets anyone join under any name.
 
 Older maps are upgraded when the server first loads them. Keep the original `.zip` as a backup.
 
@@ -89,7 +89,7 @@ Give the bot a pickaxe, stand it next to your generator (within reach of the cob
 
 - **stores** everything except its tools every time it opens the chest: when its inventory fills up, and before every pickaxe swap. So the cobble you need to craft a new pickaxe is always in the chest.
 - **swaps** a pickaxe that's down to its last 10 uses for the best pickaxe in the chest, and puts the worn one back so you can repair or reuse it
-- **crafts** a stone pickaxe when there's no spare and a crafting table is in reach too. It takes 3 cobblestone and 2 sticks from its inventory or the chest. The cobble is usually there already, so you only need to put sticks in the chest.
+- **crafts** a stone pickaxe when there's no spare and a crafting table is in reach too, from 3 cobblestone and 2 sticks. Missing sticks it makes from planks, and missing planks from a log of any wood. It takes what it needs from its inventory or the chest, uses leftover sticks and planks first, and crafts only the minimum, so one log covers a pickaxe and the leftovers go back into the chest. The cobble is usually there already, so a few logs in the chest keep it going.
 - **waits** when it can't swap or craft: it says "Waiting for a pickaxe in the chest", checks every 5 seconds, and carries on by itself once you put one in (or sticks, with a crafting table). After 2 minutes it stops.
 
 Type `store` to have it store right away. While mining, it stores at the next block and keeps going.
@@ -104,6 +104,25 @@ It stops by itself and tells you why when:
 - the generator or chest is out of reach
 
 Calling it with `come` also stops the mining.
+
+## Tending a tree
+
+The bot can grow, chop and replant one oak for you.
+
+1. Pick the block where the sapling should grow: look at it, press F3, and read the "Targeted Block" numbers. Type `tree x y z` with those numbers. The bot saves it in `base.json`.
+2. Give the bot an oak sapling, or put one in the storage chest.
+3. Type `trees`.
+
+The bot walks to a free spot two blocks from the tree (the same safe way as `come`), or to the spot you picked with `tree-stand x y z`. Then, over and over, it:
+
+- plants a sapling if the spot is empty, and waits for it to grow
+- chops every log it can reach from where it stands, and tells you how many are too high. It can't build up, so tall oaks leave a few logs behind.
+- waits a minute for the leaves to decay, then walks over to pick up the logs, saplings and apples it can reach safely. Anything near the edge or in the void stays there.
+- stores everything in the storage chest from `base.json`, or a chest in reach, keeps one sapling, and replants
+
+Without a chest it keeps everything and stops when it's full. It stops when it has no sapling left to plant, or when it can't find a safe spot to stand.
+
+The logs feed the pickaxe crafting: put a few in the chest next to the generator.
 
 ## Giving the bot a skin
 
@@ -124,6 +143,10 @@ The bot has no Minecraft account, so the game shows it with the default Alex ski
 | `come` | Walks to you. It never digs, places blocks or jumps gaps, so it won't walk off the island |
 | `mine [x y z]` | Mines the cobblestone generator next to it, over and over (see above). With `x y z` it mines that block and remembers it |
 | `store` | Stores everything except tools in the chest in reach. While mining, it stores at the next block and keeps going |
+| `trees` | Tends the tree at the tree spot over and over (see above) |
+| `tree x y z` | Sets the block where the sapling grows |
+| `tree-stand x y z` | Sets where the bot stands to tend the tree (optional) |
+| `crafted` | What it crafted and used up since it started. Each craft is also printed in the bot's console and saved in `logs/events.jsonl` |
 | `stop` | Stops mining or walking |
 | `build-island [x y z] [force]` | Builds the test island (default spot `0 64 0`). Needs op. It refuses if there are blocks in the way, unless you add `force` |
 

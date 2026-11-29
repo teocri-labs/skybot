@@ -1,17 +1,14 @@
 import { z } from 'zod'
 import { mineCobble } from '../tasks/index.ts'
+import { parseCoords } from './args.ts'
 import { startTask } from './startTask.ts'
 import { defineCommand } from './types.ts'
 
 // "mine", or "mine x y z" to name the generator block.
 const words = z.array(z.string()).transform((args, ctx) => {
   if (args.length === 0) return {}
-  const [x, y, zc] = args.map(Number)
-  if (args.length !== 3 || ![x, y, zc].every(Number.isInteger)) {
-    ctx.addIssue({ code: 'custom', message: 'expected three whole numbers: x y z' })
-    return z.NEVER
-  }
-  return { spot: { x, y, z: zc } }
+  const spot = parseCoords(args, ctx)
+  return spot === z.NEVER ? z.NEVER : { spot }
 })
 
 export const mine = defineCommand({
