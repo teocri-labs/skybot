@@ -24,6 +24,10 @@ export type FailureReason =
   | 'chest_not_found'
   | 'no_ingredients'
   | 'craft_failed'
+  | 'tree_spot_missing'
+  | 'no_sapling'
+  | 'place_failed'
+  | 'no_stand_spot'
 
 export type Result<T = void> =
   | { ok: true, value: T }
@@ -64,6 +68,10 @@ const MESSAGES: Record<FailureReason, string> = {
   chest_not_found: 'there\'s no chest in my reach',
   no_ingredients: 'I don\'t have what I need to craft that',
   craft_failed: 'I couldn\'t craft a pickaxe',
+  tree_spot_missing: 'I don\'t know where the tree goes. Look at the block where the sapling should grow and type "tree x y z" with the Targeted Block numbers from F3',
+  no_sapling: 'I have no oak sapling to plant. Put one in the chest or give me one',
+  place_failed: 'I couldn\'t plant the sapling',
+  no_stand_spot: 'I can\'t find a safe spot next to the tree to stand on. Pick one with "tree-stand x y z"',
   no_spare_pickaxe: 'my pickaxe is about to break and there\'s no spare in the chest. Put a pickaxe in the chest and say "mine" again'
 }
 

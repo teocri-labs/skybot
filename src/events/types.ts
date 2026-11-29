@@ -17,6 +17,9 @@ export type BotEvent =
   | { type: 'chest_found', task: string, data: { pos: Pos, role: 'storage' | 'tools', source: 'layout' | 'search' } }
   | { type: 'items_stored', task: string, data: { count: number, chest: Pos } }
   | { type: 'pickaxe_swapped', task: string, data: { durabilityLeft: number | null, chest: Pos } }
+  | { type: 'tree_chopped', task: string, data: { logs: number, tooHigh: number } }
+  | { type: 'sapling_planted', task: string, data: { pos: Pos } }
+  | { type: 'drops_collected', task: string, data: { count: number } }
   // One craft at a crafting table: what it made and what it used up.
   | { type: 'crafted', task: string, data: { made: Record<string, number>, used: Record<string, number>, table: Pos } }
 

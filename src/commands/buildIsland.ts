@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { buildIsland as buildIslandTask } from '../tasks/index.ts'
+import { parseCoords } from './args.ts'
 import { startTask } from './startTask.ts'
 import { defineCommand } from './types.ts'
 
@@ -8,12 +9,8 @@ const words = z.array(z.string()).transform((args, ctx) => {
   const force = args.includes('force')
   const coords = args.filter((a) => a !== 'force')
   if (coords.length === 0) return { force }
-  const [x, y, zc] = coords.map(Number)
-  if (coords.length !== 3 || ![x, y, zc].every(Number.isInteger)) {
-    ctx.addIssue({ code: 'custom', message: 'expected three whole numbers: x y z' })
-    return z.NEVER
-  }
-  return { origin: { x, y, z: zc }, force }
+  const origin = parseCoords(coords, ctx)
+  return origin === z.NEVER ? z.NEVER : { origin, force }
 })
 
 export const buildIsland = defineCommand({

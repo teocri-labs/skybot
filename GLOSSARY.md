@@ -9,7 +9,11 @@ The block where lava and water keep making new cobblestone for the bot to mine.
 _Avoid_: Cobble machine, farm
 
 **Stand spot**:
-Where the bot stands while it mines the **Generator**.
+Where the bot stands while it does a chore: mining the **Generator**, or tending the **Tree spot**.
+
+**Tree spot**:
+The block where the bot's oak sapling grows into a tree, and where it replants after chopping.
+_Avoid_: Tree farm, sapling spot
 
 **Storage chest**:
 The chest or barrel the bot **Stores** into. It can be the same container as the **Tools chest**.
@@ -23,7 +27,7 @@ A crafting table in the bot's reach, where it makes a new stone pickaxe when the
 _Avoid_: Workbench
 
 **Layout**:
-Where the **Generator**, **Stand spot** and chests are at one base.
+Where the **Generator**, **Tree spot**, **Stand spots** and chests are at one base.
 _Avoid_: Map, config
 
 ## Items

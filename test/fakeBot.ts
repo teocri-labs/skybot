@@ -182,7 +182,35 @@ export class FakeBot implements BotAdapter {
   }
 
   playerPosition (name: string): Pos | null { return this.players.get(name) ?? null }
-  async goto (): Promise<void> {}
+  // Items lying on the ground. Walking onto one picks it up.
+  drops: { pos: Pos, item: InventoryItem }[] = []
+  // Places goto can't reach, by posKey.
+  unreachable = new Set<string>()
+
+  async goto (target: Pos): Promise<void> {
+    if (this.unreachable.has(posKey(target))) throw new Error('No path to the goal!')
+    this.pos = { x: target.x + 0.5, y: target.y, z: target.z + 0.5 }
+    for (const drop of this.drops.filter((d) => posKey(d.pos) === posKey(target))) {
+      this.drops = this.drops.filter((d) => d !== drop)
+      let slot = 9
+      while (this.inventory.some((i) => i.slot === slot)) slot++
+      this.inventory.push({ ...drop.item, slot })
+      this.free--
+    }
+  }
+
+  droppedItems (center: Pos, radius: number): Pos[] {
+    return this.drops.map((d) => d.pos)
+      .filter((p) => Math.hypot(p.x - center.x, p.y - center.y, p.z - center.z) <= radius)
+  }
+
+  async place (itemName: string, p: Pos): Promise<void> {
+    const item = this.inventory.find((i) => i.name === itemName)
+    if (!item) throw new Error(`no ${itemName}`)
+    item.count--
+    if (item.count === 0) { this.inventory = this.inventory.filter((i) => i !== item); this.free++ }
+    this.setBlock(p, itemName)
+  }
   stopMoving (): void {}
   clearControls (): void {}
 }

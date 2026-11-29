@@ -137,6 +137,22 @@ class MineflayerAdapter implements BotAdapter {
 
   stopDigging (): void { this.bot.stopDigging() }
 
+  async place (itemName: string, p: Pos): Promise<void> {
+    const item = this.bot.inventory.items().find((i) => i.name === itemName)
+    if (!item) throw new Error(`I have no ${itemName}`)
+    const below = this.bot.blockAt(vec(p).offset(0, -1, 0))
+    if (!below) throw new Error('That block is not loaded')
+    await this.bot.equip(item, 'hand')
+    await this.bot.placeBlock(below, new Vec3(0, 1, 0))
+  }
+
+  droppedItems (center: Pos, radius: number): Pos[] {
+    const c = vec(center)
+    return Object.values(this.bot.entities)
+      .filter((e) => e.name === 'item' && e.position.distanceTo(c) <= radius)
+      .map((e) => pos(e.position))
+  }
+
   waitForBlockChange (p: Pos, timeoutMs: number, signal: AbortSignal): Promise<void> {
     return new Promise((resolve) => {
       // Mineflayer emits "blockUpdate:(x, y, z)" for each changed block.

@@ -19,7 +19,7 @@ function setup () {
 test('help lists every command', async () => {
   const { bot, cc } = setup()
   await dispatch(cc, 'help')
-  assert.equal(bot.said[0], 'Commands: help, status, come, mine, store, crafted, stop, build-island.')
+  assert.equal(bot.said[0], 'Commands: help, status, come, mine, store, crafted, trees, tree, tree-stand, stop, build-island.')
 })
 
 test('normal chat is ignored', async () => {
@@ -107,4 +107,11 @@ test('"crafted" sums up the crafts since the start', async () => {
   cc.ctx.log.emit({ type: 'crafted', task: 't', data: { made: { stone_pickaxe: 1 }, used: { cobblestone: 3, stick: 2 }, table } })
   await dispatch(cc, 'crafted')
   assert.equal(bot.said.at(-1), 'Since I started, I crafted 4 stick, 1 stone_pickaxe, and used 2 oak_planks, 3 cobblestone, 2 stick.')
+})
+
+test('"tree x y z" remembers the tree spot', async () => {
+  const { bot, cc } = setup()
+  await dispatch(cc, 'tree 3 64 0')
+  assert.deepEqual(cc.ctx.layout.treeSpot, { x: 3, y: 64, z: 0 })
+  assert.match(bot.said.at(-1)!, /the tree grows at 3 64 0/)
 })
