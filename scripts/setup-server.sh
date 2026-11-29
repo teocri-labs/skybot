@@ -10,6 +10,8 @@
 #                    folder with level.dat inside it and copies it into ./server.
 #   --version VER    Minecraft version (default 26.1, the newest Mineflayer supports)
 #   --memory SIZE    Server memory (default 2G)
+#   --difficulty D   peaceful (default), easy, normal or hard. Also updates an
+#                    existing server.properties. Restart the server after.
 #
 # It downloads the official server jar from Mojang, checks your Java version,
 # and writes settings for offline mode, so the bot can join without its own
@@ -23,16 +25,23 @@ set -euo pipefail
 VERSION="26.1"
 MEMORY="2G"
 WORLD=""
+DIFFICULTY=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --world) WORLD="$2"; shift 2 ;;
     --version) VERSION="$2"; shift 2 ;;
     --memory) MEMORY="$2"; shift 2 ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    --difficulty) DIFFICULTY="$2"; shift 2 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1 (try --help)" >&2; exit 1 ;;
   esac
 done
+
+if [[ -n "$DIFFICULTY" && ! "$DIFFICULTY" =~ ^(peaceful|easy|normal|hard)$ ]]; then
+  echo "Difficulty must be peaceful, easy, normal or hard, not: $DIFFICULTY" >&2
+  exit 1
+fi
 
 if [[ ! "$VERSION" =~ ^[0-9A-Za-z.-]+$ ]]; then
   echo "That doesn't look like a Minecraft version: $VERSION" >&2
@@ -151,6 +160,10 @@ spawn-protection=0
 gamemode=survival
 motd=Skybot dev server
 EOF
+fi
+if [[ -n "$DIFFICULTY" ]]; then
+  sed -i "s/^difficulty=.*/difficulty=$DIFFICULTY/" "$PROPS"
+  echo "Difficulty set to $DIFFICULTY."
 fi
 
 # Start script.

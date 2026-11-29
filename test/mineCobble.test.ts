@@ -235,7 +235,7 @@ test('crafts a stone pickaxe from the chest when there is no spare', async () =>
   bot.addChest(CHEST, [sticks(4, 0)])
   bot.setBlock(TABLE, 'crafting_table')
   runner.start(mineCobble, QUICK_WAIT)
-  await waitFor(() => events.some((e) => e.type === 'pickaxe_crafted'))
+  await waitFor(() => events.some((e) => e.type === 'crafted' && e.data.made.stone_pickaxe === 1))
   const minedBefore = events.filter((e) => e.type === 'block_mined').length
   await waitFor(() => events.filter((e) => e.type === 'block_mined').length > minedBefore)
   await runner.stop()
@@ -256,7 +256,7 @@ test('waits for sticks, then crafts once they are in the chest', async () => {
   runner.start(mineCobble, { pickaxeWaitMs: 5000, pickaxeCheckMs: 20 })
   await waitFor(() => bot.said.some((m) => m.includes('sticks and cobblestone to craft one')))
   bot.chests.get('0,64,1')!.items.push(sticks(2, 20))
-  await waitFor(() => events.some((e) => e.type === 'pickaxe_crafted'))
+  await waitFor(() => events.some((e) => e.type === 'crafted' && e.data.made.stone_pickaxe === 1))
   await runner.stop()
   assert.equal(halted(events).reason, 'cancelled')
 })

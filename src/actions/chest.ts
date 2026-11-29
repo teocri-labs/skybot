@@ -72,13 +72,6 @@ export async function takeBestPickaxe (chest: ChestSession, minDurability: numbe
   return ok(best.durabilityLeft ?? Infinity)
 }
 
-// Takes up to the given number of each item, as far as the chest has them.
-export async function takeItems (chest: ChestSession, wants: Record<string, number>): Promise<void> {
-  for (const [name, count] of Object.entries(wants)) {
-    if (count > 0) await chest.withdraw(name, count)
-  }
-}
-
 export function storeItems (ctx: BotContext, pos: Pos): Promise<Result<number>> {
   return withChest(ctx, pos, (chest) => storeInto(ctx, chest))
 }

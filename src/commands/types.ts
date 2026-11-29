@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import type { BotContext } from '../context.ts'
+import type { CraftTally } from '../events/craftTally.ts'
 import type { TaskRunner } from '../tasks/index.ts'
 
 export interface CommandContext {
@@ -7,6 +8,7 @@ export interface CommandContext {
   runner: TaskRunner
   // Names of all commands, for help.
   commandNames: string[]
+  crafts: CraftTally
   reply (message: string): void
 }
 

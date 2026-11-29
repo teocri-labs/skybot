@@ -47,7 +47,7 @@ _Avoid_: Deposit, dump, unload
 Putting **Worn pickaxes** back into the **Tools chest** and taking out the best **Spare pickaxe**.
 
 **Pickaxe craft**:
-Making a stone pickaxe at the **Crafting table** from 3 cobblestone and 2 sticks, taken from the inventory or the **Storage chest**. The bot tries it after a **Pickaxe swap** finds no **Spare pickaxe**.
+Making a stone pickaxe at the **Crafting table** from 3 cobblestone and 2 sticks, taken from the inventory or the **Storage chest**. Missing sticks are made from planks, and missing planks from a log, always the minimum, using leftovers first. The bot tries it after a **Pickaxe swap** finds no **Spare pickaxe**.
 
 **Pickaxe supply**:
 Getting the bot a usable pickaxe: the best one it holds, else a **Pickaxe swap**, else a **Pickaxe craft**. It **Stores** on every chest visit, and does it all in one visit when the **Storage chest** is also the **Tools chest**.

@@ -5,6 +5,7 @@ import { commands, dispatch } from './commands/registry.ts'
 import type { CommandContext } from './commands/types.ts'
 import { loadConfig } from './config.ts'
 import type { BotContext } from './context.ts'
+import { CraftTally, describeCraft } from './events/craftTally.ts'
 import { EventLogger } from './events/logger.ts'
 import { loadLayout } from './layout/store.ts'
 import { TaskRunner } from './tasks/index.ts'
@@ -33,8 +34,13 @@ async function main (): Promise<void> {
     ctx,
     runner,
     commandNames: commands.map((c) => c.name),
+    crafts: new CraftTally(log),
     reply: (message) => bot.chat(message)
   }
+
+  log.subscribe((event) => {
+    if (event.type === 'crafted') console.log(describeCraft(event.data))
+  })
 
   log.emit({ type: 'connected', data: { username: bot.username, version: bot.version } })
   console.log(`${bot.username} joined ${config.host}:${config.port} (${bot.version}).`)
