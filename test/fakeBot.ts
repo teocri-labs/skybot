@@ -98,24 +98,36 @@ export class FakeBot implements BotAdapter {
     }
   }
 
-  // Crafting uses up 3 cobblestone and 2 sticks, whatever the item.
+  // A few real recipes: planks from a log, sticks from planks, a stone pickaxe.
   async craft (name: string, tablePos: Pos): Promise<void> {
     if (this.blocks.get(posKey(tablePos)) !== 'crafting_table') throw new Error('not a crafting table')
-    for (const [need, count] of [['cobblestone', 3], ['stick', 2]] as const) {
-      let left: number = count
-      for (const item of this.inventory.filter((i) => i.name === need)) {
+    let needs: [(n: string) => boolean, number][]
+    let makes = 1
+    if (name.endsWith('_planks')) { needs = [[(n) => n === name.replace(/_planks$/, '_log'), 1]]; makes = 4 }
+    else if (name === 'stick') { needs = [[(n) => n.endsWith('_planks'), 2]]; makes = 4 }
+    else if (name === 'stone_pickaxe') needs = [[(n) => n === 'cobblestone', 3], [(n) => n === 'stick', 2]]
+    else throw new Error(`no recipe for ${name}`)
+
+    for (const [matches, count] of needs) {
+      if (this.inventory.filter((i) => matches(i.name)).reduce((n, i) => n + i.count, 0) < count) throw new Error('missing ingredients')
+    }
+    for (const [matches, count] of needs) {
+      let left = count
+      for (const item of this.inventory.filter((i) => matches(i.name))) {
         const take = Math.min(item.count, left)
         item.count -= take
         left -= take
       }
-      if (left > 0) throw new Error(`not enough ${need}`)
     }
     const emptied = this.inventory.filter((i) => i.count === 0).length
     this.inventory = this.inventory.filter((i) => i.count > 0)
     this.free += emptied
+
+    const existing = this.inventory.find((i) => i.name === name && i.count + makes <= i.stackSize)
+    if (existing) { existing.count += makes; return }
     let slot = 9
     while (this.inventory.some((i) => i.slot === slot)) slot++
-    this.inventory.push({ ...pickaxe(131, slot), name })
+    this.inventory.push(name === 'stone_pickaxe' ? pickaxe(131, slot) : item(name, makes, slot))
     this.free--
   }
 
@@ -183,8 +195,12 @@ export function cobble (count: number, slot: number): InventoryItem {
   return { name: 'cobblestone', count, stackSize: 64, slot, durabilityLeft: null, maxDurability: null }
 }
 
+export function item (name: string, count: number, slot: number): InventoryItem {
+  return { name, count, stackSize: 64, slot, durabilityLeft: null, maxDurability: null }
+}
+
 export function sticks (count: number, slot: number): InventoryItem {
-  return { name: 'stick', count, stackSize: 64, slot, durabilityLeft: null, maxDurability: null }
+  return item('stick', count, slot)
 }
 
 export function makeContext (bot: FakeBot, layout: BaseLayout = { ...EMPTY_LAYOUT }): { ctx: BotContext, events: LoggedEvent[] } {
