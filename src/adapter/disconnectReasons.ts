@@ -56,13 +56,17 @@ export function explainConnectError (err: Error & { code?: string }, host: strin
         : `${where} refused the connection. Is the server running, and is MC_PORT right?`
     case 'ENOTFOUND':
     case 'EAI_AGAIN':
+    case 'EAI_FAIL':
+      if (host.includes('@')) {
+        return `MC_HOST is "${host}", which looks like an email. MC_HOST is the server's address (a name, an IP, or a Tailscale name). The bot account's email goes in BOT_USERNAME, and only with MC_AUTH=microsoft.`
+      }
       return `Can't find the host "${host}". Check MC_HOST. For a Tailscale name, check that Tailscale is up: tailscale status`
     case 'ETIMEDOUT':
     case 'EHOSTUNREACH':
     case 'ENETUNREACH':
       return `No answer from ${where}. Check the address, the server's firewall, and (for a 100.x.y.z address) that Tailscale is up: tailscale status`
   }
-  if (/not supported|unsupported protocol/i.test(err.message)) {
+  if (/not supported|unsupported protocol|no data available for version/i.test(err.message)) {
     return `${err.message}\nMineflayer speaks up to 26.1. A newer server needs ViaVersion + ViaBackwards, or run ViaProxy (see the README).`
   }
   return err.message
