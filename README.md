@@ -79,6 +79,106 @@ Join `localhost` with Minecraft 26.1 (Multiplayer, then Direct Connection). Then
 
 **On a Skyblock map,** build the cobblestone generator yourself, the usual way: lava and water with a one-block gap between them where the cobble forms.
 
+## Joining another server
+
+The bot can join any server you're allowed to bring a bot to, such as a friend's server or one you rent. Ask the owner first: many servers ban bots.
+
+### 1. Point the bot at it
+
+In `.env`:
+
+```
+MC_HOST=play.example.net
+MC_PORT=25565
+MC_VERSION=auto
+```
+
+`MC_VERSION=auto` asks the server which version it runs. A domain with an SRV record works if you leave `MC_PORT` at 25565.
+
+### 2. Online-mode servers need a Microsoft account
+
+Most public and rented servers run in online mode. They kick offline bots with "Failed to verify username". The bot then needs **its own** Microsoft account that owns Minecraft Java. Using your account works, but whichever of you joins second kicks the other.
+
+```
+MC_AUTH=microsoft
+BOT_USERNAME=bot-account@example.com
+```
+
+On the first `npm start`, the bot prints a link and a code. Open the link, enter the code, and sign in with the bot's account. The token is cached in `~/.config/skybot/auth`, outside the repo, so you only do this once. Delete that folder to sign out. Keep it private: anyone with it can play as the bot.
+
+### 3. Versions newer than 26.1
+
+Mineflayer speaks up to 26.1. For a newer server, pick one:
+
+- **ViaVersion + ViaBackwards on the server** (best). The owner installs both plugins on Paper. 26.1 clients can then join a 26.3 server, and nothing changes for anyone else.
+- **ViaProxy on your computer**, if the owner won't add plugins. It translates between the bot and the server. Download the jar from [ViaProxy's releases](https://github.com/ViaVersion/ViaProxy/releases), then:
+
+  ```
+  sudo zypper install java-21-openjdk
+  mkdir -p ~/viaproxy && cd ~/viaproxy
+  java -jar ViaProxy-*.jar config viaproxy.yml
+  ```
+
+  In `viaproxy.yml`, set the target address to the server and the target version to the server's version. Start it with `java -jar ViaProxy-*.jar cli` (see `--help`). Then point the bot at the proxy: `MC_HOST=localhost`, `MC_PORT=` the proxy's bind port, `MC_VERSION=26.1`. For an online-mode server, ViaProxy signs in with the bot's account, and the bot itself stays on `MC_AUTH=offline`.
+
+Realms always run the newest version, so the bot can't join a Realm yet.
+
+### 4. Server rules and permissions
+
+- **Whitelist:** the owner runs `whitelist add <bot name>`.
+- **Spawn protection:** players who aren't op can't break blocks within 16 blocks of the world spawn. Set up the generator farther away.
+- **Land claims:** on servers with claim plugins, trust the bot on your claim (often `/trust <bot name>`).
+- **AFK kicks and anti-cheat:** a bot standing still for hours can trip them. Ask the owner.
+- **`build-island`** needs op. Leave it out on a shared server.
+
+### 5. Talking to the bot by /msg
+
+If the server changes how chat looks (for example `[Member] you: mine`), the bot can't read your commands in public chat. Send them by message instead: `/msg <bot name> mine`. The bot then answers by `/msg` too, until you talk to it in public chat again.
+
+### If it gets kicked
+
+The bot prints why, with a hint for the common cases: not whitelisted, wrong version, online mode, banned, server full.
+
+## Reaching a server over Tailscale
+
+[Tailscale](https://tailscale.com) puts your computers on one private network, even across houses. Use it to run the bot on your computer against a server on someone else's (or the other way round), with no port forwarding, and without putting an offline-mode server on the internet, where anyone could join under any name.
+
+On each computer (openSUSE):
+
+```
+sudo zypper install tailscale
+sudo systemctl enable --now tailscaled
+sudo tailscale up
+```
+
+Sign in to the same tailnet on both, or have the server's owner share that one machine with you from the Tailscale admin console. Then find the server's address:
+
+```
+tailscale status
+```
+
+**On the bot's computer**, use the server's Tailscale name or its `100.x.y.z` address:
+
+```
+MC_HOST=server-pc
+```
+
+**On the server's computer**, the dev server only listens on `127.0.0.1`. To let the tailnet in, set its Tailscale address in `server/server.properties` and restart it:
+
+```
+server-ip=100.x.y.z
+```
+
+That keeps it off your home network and the internet. If the bot still gets "No answer", firewalld may be blocking it. Open the Minecraft port on the Tailscale interface only:
+
+```
+sudo firewall-cmd --permanent --zone=internal --add-interface=tailscale0
+sudo firewall-cmd --permanent --zone=internal --add-port=25565/tcp
+sudo firewall-cmd --reload
+```
+
+Players and the bot then join `100.x.y.z` (or the Tailscale name). Each player needs Tailscale too.
+
 ## Mining cobblestone
 
 Give the bot a pickaxe, stand it next to your generator (within reach of the cobblestone block), and type `mine`. It looks for a cobblestone block with lava right beside it, remembers that spot, and mines it every time a new block forms. `status` shows how many blocks it has mined.
@@ -107,7 +207,7 @@ Calling it with `come` also stops the mining.
 
 ## Giving the bot a skin
 
-The bot has no Minecraft account, so the game shows it with the default Alex skin. A resource pack on your own Minecraft can replace that skin. Only your client changes, and players with their own skins look the same as before. It does replace Alex for any other skinless player too.
+In offline mode the bot has no Minecraft account, so the game shows it with the default Alex skin. A resource pack on your own Minecraft can replace that skin. Only your client changes, and players with their own skins look the same as before. It does replace Alex for any other skinless player too. With `MC_AUTH=microsoft` the bot shows its own account's skin instead.
 
 1. Save the skin you want as `assets/resourcepacks/skybot-skin/skin.png`. It needs to be a 64x64 skin PNG, slim or classic arms both work. It stays out of git.
 2. Run `npm run skin install`. It builds the pack, fits the arms to both Alex models, and copies it into `~/.minecraft/resourcepacks`. Set `MINECRAFT_DIR` first if your launcher uses another folder.

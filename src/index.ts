@@ -1,5 +1,6 @@
 // Wires everything together: config, connection, layout, events, runner, commands.
 
+import { explainConnectError } from './adapter/disconnectReasons.ts'
 import { connect } from './adapter/mineflayerAdapter.ts'
 import { commands, dispatch } from './commands/registry.ts'
 import type { CommandContext } from './commands/types.ts'
@@ -19,7 +20,9 @@ async function main (): Promise<void> {
     host: config.host,
     port: config.port,
     version: config.version,
+    auth: config.auth,
     username: config.username,
+    authCacheDir: config.authCacheDir,
     onDisconnect: (reason) => {
       log.emit({ type: 'disconnected', data: { reason } })
       console.log(`Disconnected (${reason}).`)
@@ -40,8 +43,10 @@ async function main (): Promise<void> {
   console.log(`${bot.username} joined ${config.host}:${config.port} (${bot.version}).`)
   bot.chat(`Hi ${config.owner}! Type "help" to see what I can do.`)
 
-  bot.onChat((username, message) => {
+  bot.onChat((username, message, channel) => {
     if (username !== config.owner) return
+    // Answer the way the owner talks to the bot: by /msg or in public chat.
+    bot.replyPrivately(channel === 'whisper' ? username : null)
     dispatch(cc, message).catch((err: Error) => {
       console.error(err)
       bot.chat(`Something went wrong: ${err.message}`)
@@ -50,11 +55,8 @@ async function main (): Promise<void> {
 }
 
 main().catch((err: Error & { code?: string }) => {
-  if (err.code === 'ECONNREFUSED') {
-    const { host, port } = { host: process.env.MC_HOST || 'localhost', port: process.env.MC_PORT || 25565 }
-    console.error(`Can't reach the server at ${host}:${port}. Is it running? Start it with server/start.sh and wait for "Done".`)
-  } else {
-    console.error(err.message)
-  }
+  const host = process.env.MC_HOST || 'localhost'
+  const port = Number(process.env.MC_PORT || 25565)
+  console.error(explainConnectError(err, host, port))
   process.exit(1)
 })
