@@ -66,7 +66,7 @@ export function explainConnectError (err: Error & { code?: string }, host: strin
     case 'ENETUNREACH':
       return `No answer from ${where}. Check the address, the server's firewall, and (for a 100.x.y.z address) that Tailscale is up: tailscale status`
   }
-  if (/not supported|unsupported protocol/i.test(err.message)) {
+  if (/not supported|unsupported protocol|no data available for version/i.test(err.message)) {
     return `${err.message}\nMineflayer speaks up to 26.1. A newer server needs ViaVersion + ViaBackwards, or run ViaProxy (see the README).`
   }
   return err.message
