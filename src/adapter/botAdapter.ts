@@ -18,6 +18,9 @@ export interface ChestSession {
   close (): void
 }
 
+// How a chat message reached the bot: in public chat, or by /msg.
+export type ChatChannel = 'public' | 'whisper'
+
 // Everything the bot can do or know, in our own words. The Mineflayer
 // version lives in mineflayerAdapter.ts, and tests use a fake one.
 // Moving to a new Minecraft version should only touch this folder.
@@ -26,8 +29,11 @@ export interface BotAdapter {
   readonly version: string
 
   // Chat
+  // Says something in chat, or by /msg to the player set with replyPrivately.
   chat (message: string): void
-  onChat (handler: (username: string, message: string) => void): void
+  // null goes back to public chat.
+  replyPrivately (username: string | null): void
+  onChat (handler: (username: string, message: string, channel: ChatChannel) => void): void
 
   // The bot itself
   position (): Pos

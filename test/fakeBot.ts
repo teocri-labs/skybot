@@ -125,6 +125,7 @@ export class FakeBot implements BotAdapter {
   }
 
   chat (message: string): void { this.said.push(message) }
+  replyPrivately (): void {}
   onChat (): void {}
   position (): Pos { return this.pos }
   eyePosition (): Pos { return { ...this.pos, y: this.pos.y + 1.62 } }
@@ -192,7 +193,9 @@ export function makeContext (bot: FakeBot, layout: BaseLayout = { ...EMPTY_LAYOU
     host: 'localhost',
     port: 25565,
     version: '26.1',
+    auth: 'offline',
     username: 'Skybot',
+    authCacheDir: '/dev/null',
     owner: 'Owner',
     layoutFile: '/dev/null',
     eventLogFile: '/dev/null'

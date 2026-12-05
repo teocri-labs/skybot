@@ -4,7 +4,8 @@ import mineflayer, { type Bot, type Chest } from 'mineflayer'
 import pathfinderPkg from 'mineflayer-pathfinder'
 import type { Item } from 'prismarine-item'
 import { Vec3 } from 'vec3'
-import type { BotAdapter, ChestSession } from './botAdapter.ts'
+import type { BotAdapter, ChatChannel, ChestSession } from './botAdapter.ts'
+import { explainKick } from './disconnectReasons.ts'
 import type { BlockInfo, InventoryItem, Pos } from './types.ts'
 
 const { pathfinder, Movements, goals } = pathfinderPkg
@@ -12,8 +13,14 @@ const { pathfinder, Movements, goals } = pathfinderPkg
 export interface ConnectOptions {
   host: string
   port: number
-  version: string
+  // false asks the server which version it runs.
+  version: string | false
+  // offline: any name, for offline-mode servers. microsoft: a real account.
+  auth: 'offline' | 'microsoft'
+  // Offline: the bot's name. Microsoft: which cached account to use.
   username: string
+  // Where Microsoft sign-in tokens are cached.
+  authCacheDir: string
   onDisconnect: (reason: string) => void
 }
 
@@ -22,20 +29,30 @@ export function connect (options: ConnectOptions): Promise<BotAdapter> {
   const bot = mineflayer.createBot({
     host: options.host,
     port: options.port,
-    version: options.version,
+    // Mineflayer asks the server for its version when this is undefined.
+    version: options.version || undefined,
     username: options.username,
-    auth: 'offline',
+    auth: options.auth,
+    profilesFolder: options.authCacheDir,
+    onMsaCode: (data) => {
+      console.log(`Sign the bot in: open ${data.verification_uri} and enter the code ${data.user_code}`)
+      console.log('Use the Microsoft account the bot plays with. You only need to do this once.')
+    },
     // We report errors ourselves, with clearer messages.
     hideErrors: true
   })
   bot.loadPlugin(pathfinder)
 
-  bot.on('kicked', (reason) => console.log('Kicked from the server:', JSON.stringify(reason)))
+  bot.on('kicked', (reason) => console.log(`Kicked from the server: ${explainKick(reason)}`))
   return new Promise((resolve, reject) => {
     // Until the bot is in, a connection error means connecting failed.
+    // A kick before spawning only ends the connection, so treat that as failing too.
+    const endedEarly = (reason: string) => reject(new Error(`Disconnected before joining (${reason}).`))
     bot.once('error', reject)
+    bot.once('end', endedEarly)
     bot.once('spawn', () => {
       bot.removeListener('error', reject)
+      bot.removeListener('end', endedEarly)
       bot.on('error', (err) => console.error('Bot error:', err.message))
       bot.on('end', (reason) => options.onDisconnect(reason))
       configureSafeMovement(bot)
@@ -74,6 +91,7 @@ function toItem (item: Item): InventoryItem {
 
 class MineflayerAdapter implements BotAdapter {
   private readonly bot: Bot
+  private replyTo: string | null = null
 
   constructor (bot: Bot) {
     this.bot = bot
@@ -83,12 +101,21 @@ class MineflayerAdapter implements BotAdapter {
   get version (): string { return this.bot.version }
 
   chat (message: string): void {
-    this.bot.chat(message)
+    // Server commands always go out as they are.
+    if (this.replyTo && !message.startsWith('/')) this.bot.whisper(this.replyTo, message)
+    else this.bot.chat(message)
   }
 
-  onChat (handler: (username: string, message: string) => void): void {
+  replyPrivately (username: string | null): void {
+    this.replyTo = username
+  }
+
+  onChat (handler: (username: string, message: string, channel: ChatChannel) => void): void {
     this.bot.on('chat', (username, message) => {
-      if (username !== this.bot.username) handler(username, message)
+      if (username !== this.bot.username) handler(username, message, 'public')
+    })
+    this.bot.on('whisper', (username, message) => {
+      if (username !== this.bot.username) handler(username, message, 'whisper')
     })
   }
 
