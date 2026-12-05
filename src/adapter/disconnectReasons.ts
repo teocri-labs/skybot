@@ -56,6 +56,10 @@ export function explainConnectError (err: Error & { code?: string }, host: strin
         : `${where} refused the connection. Is the server running, and is MC_PORT right?`
     case 'ENOTFOUND':
     case 'EAI_AGAIN':
+    case 'EAI_FAIL':
+      if (host.includes('@')) {
+        return `MC_HOST is "${host}", which looks like an email. MC_HOST is the server's address (a name, an IP, or a Tailscale name). The bot account's email goes in BOT_USERNAME, and only with MC_AUTH=microsoft.`
+      }
       return `Can't find the host "${host}". Check MC_HOST. For a Tailscale name, check that Tailscale is up: tailscale status`
     case 'ETIMEDOUT':
     case 'EHOSTUNREACH':

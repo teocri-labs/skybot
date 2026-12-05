@@ -19,6 +19,8 @@ test('connection errors name the likely cause', () => {
   const err = (code: string) => Object.assign(new Error(code), { code })
   assert.match(explainConnectError(err('ECONNREFUSED'), 'localhost', 25565), /server\/start\.sh/)
   assert.match(explainConnectError(err('ECONNREFUSED'), 'play.example.net', 25565), /MC_PORT/)
+  assert.match(explainConnectError(err('EAI_FAIL'), 'server-pc', 25565), /Check MC_HOST/)
+  assert.match(explainConnectError(err('EAI_FAIL'), 'bot@example.com', 25565), /looks like an email/)
   assert.match(explainConnectError(err('ETIMEDOUT'), '100.64.0.7', 25565), /tailscale status/)
   assert.match(explainConnectError(new Error('Server version \'26.3\' is not supported.'), 'x', 1), /ViaProxy/)
 })
