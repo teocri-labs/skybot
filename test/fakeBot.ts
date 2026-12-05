@@ -1,5 +1,6 @@
 // A fake BotAdapter with a tiny world, so tasks can be tested without a server.
 
+import { devNull } from 'node:os'
 import type { BotAdapter, ChestSession } from '../src/adapter/botAdapter.ts'
 import { posKey, type BlockInfo, type InventoryItem, type Pos } from '../src/adapter/types.ts'
 import type { Config } from '../src/config.ts'
@@ -195,10 +196,10 @@ export function makeContext (bot: FakeBot, layout: BaseLayout = { ...EMPTY_LAYOU
     version: '26.1',
     auth: 'offline',
     username: 'Skybot',
-    authCacheDir: '/dev/null',
+    authCacheDir: devNull,
     owner: 'Owner',
-    layoutFile: '/dev/null',
-    eventLogFile: '/dev/null'
+    layoutFile: devNull,
+    eventLogFile: devNull
   }
   const log = new EventLogger(null)
   const events: LoggedEvent[] = []
